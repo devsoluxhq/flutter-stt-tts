@@ -1,0 +1,40 @@
+apply plugin: 'com.android.library'
+group = 'dev.stt_tts.openai'
+version = '1.0.0'
+
+def selectedNdk = providers.gradleProperty('sttTtsNdkVersion').orNull
+def selectedSdk = providers.gradleProperty('sttTtsCompileSdk').orNull
+if (selectedNdk == null || selectedNdk.trim().isEmpty() ||
+    selectedSdk == null || !selectedSdk.isInteger() || selectedSdk.toInteger() < 36) {
+    throw new GradleException('Set sttTtsNdkVersion and sttTtsCompileSdk >= 36 to the reviewed core artifact toolchain.')
+}
+def auditRoot = providers.gradleProperty('sttTtsNativeAuditRoot').orNull
+def auditManifest = providers.gradleProperty('sttTtsNativeAuditManifest').orNull
+def auditTool = providers.gradleProperty('sttTtsNativeAuditTool').orNull
+if ([auditRoot, auditManifest, auditTool].any { it == null || it.trim().isEmpty() }) {
+    throw new GradleException('Set sttTtsNativeAuditRoot, sttTtsNativeAuditManifest and sttTtsNativeAuditTool to the complete native-inputs audit and root project checker.')
+}
+android {
+    namespace = 'dev.stt_tts.openai'
+    compileSdk = selectedSdk.toInteger()
+    ndkVersion = selectedNdk
+    defaultConfig {
+        minSdk = 26
+        ndk { abiFilters 'arm64-v8a' }
+        externalNativeBuild {
+            cmake {
+                arguments "-DSTT_TTS_NATIVE_AUDIT_ROOT=${file(auditRoot).absolutePath}",
+                    "-DSTT_TTS_NATIVE_AUDIT_MANIFEST=${file(auditManifest).absolutePath}",
+                    "-DSTT_TTS_NATIVE_AUDIT_TOOL=${file(auditTool).absolutePath}"
+            }
+        }
+    }
+    externalNativeBuild {
+        cmake {
+            path = file('CMakeLists.txt')
+            version = '3.22.1'
+        }
+    }
+    packaging { jniLibs { useLegacyPackaging = false } }
+}
+// No media, audio, image, video, MediaPipe, ONNX or LiteRT dependencies here.

@@ -1,0 +1,21 @@
+name: stt_tts_profile_openai
+description: Independently resolved openai application composition template.
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: ">=3.12.0 <4.0.0"
+  flutter: ">=3.44.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Application fixture pins the inspected core; the library keeps its requested range.
+  flutter_gemma: "1.8.3"
+  stt_tts:
+    path: ../..
+  stt_tts_openai:
+    path: ../../packages/stt_tts_openai
+
+dev_dependencies:
+  flutter_lints: ^6.0.0

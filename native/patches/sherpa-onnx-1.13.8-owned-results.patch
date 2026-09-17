@@ -1,0 +1,121 @@
+--- a/sherpa-onnx/c-api/c-api.cc
++++ b/sherpa-onnx/c-api/c-api.cc
+@@ -699,12 +699,12 @@
+     return nullptr;
+   }
+ 
+-  SherpaOnnxOfflineRecognizer *recognizer = new SherpaOnnxOfflineRecognizer;
++  auto recognizer = std::make_unique<SherpaOnnxOfflineRecognizer>();
+ 
+   recognizer->impl =
+       std::make_unique<sherpa_onnx::OfflineRecognizer>(recognizer_config);
+ 
+-  return recognizer;
++  return recognizer.release();
+ }
+ 
+ void SherpaOnnxOfflineRecognizerSetConfig(
+@@ -793,8 +793,10 @@
+       stream->impl->GetResult();
+   const auto &text = result.text;
+ 
+-  auto r = new SherpaOnnxOfflineRecognizerResult;
+-  memset(r, 0, sizeof(SherpaOnnxOfflineRecognizerResult));
++  std::unique_ptr<SherpaOnnxOfflineRecognizerResult,
++                  decltype(&SherpaOnnxDestroyOfflineRecognizerResult)>
++      r(new SherpaOnnxOfflineRecognizerResult{},
++        &SherpaOnnxDestroyOfflineRecognizerResult);
+ 
+   char *pText = new char[text.size() + 1];
+   std::copy(text.begin(), text.end(), pText);
+@@ -841,7 +843,9 @@
+     r->count = count;
+     // Each word ends with nullptr
+     char *tokens = new char[total_length]{};
++    r->tokens = tokens;
+     char **tokens_temp = new char *[r->count];
++    r->tokens_arr = tokens_temp;
+     int32_t pos = 0;
+     for (int32_t i = 0; i < r->count; ++i) {
+       tokens_temp[i] = tokens + pos;
+@@ -909,7 +913,9 @@
+     }
+ 
+     char *segment_texts = new char[total_length]{};
++    r->segment_texts = segment_texts;
+     char **segment_texts_temp = new char *[segment_count];
++    r->segment_texts_arr = segment_texts_temp;
+     int32_t pos = 0;
+     for (int32_t i = 0; i < static_cast<int32_t>(segment_count); ++i) {
+       segment_texts_temp[i] = segment_texts + pos;
+@@ -927,7 +933,7 @@
+     r->segment_texts_arr = nullptr;
+   }
+ 
+-  return r;
++  return r.release();
+ }
+ 
+ void SherpaOnnxDestroyOfflineRecognizerResult(
+@@ -1625,11 +1631,11 @@
+     return nullptr;
+   }
+ 
+-  SherpaOnnxOfflineTts *tts = new SherpaOnnxOfflineTts;
++  auto tts = std::make_unique<SherpaOnnxOfflineTts>();
+ 
+   tts->impl = std::make_unique<sherpa_onnx::OfflineTts>(tts_config);
+ 
+-  return tts;
++  return tts.release();
+ }
+ 
+ void SherpaOnnxDestroyOfflineTts(const SherpaOnnxOfflineTts *tts) {
+@@ -1659,16 +1665,16 @@
+     return nullptr;
+   }
+ 
+-  SherpaOnnxGeneratedAudio *ans = new SherpaOnnxGeneratedAudio;
+-
+-  float *samples = new float[audio.samples.size()];
+-  std::copy(audio.samples.begin(), audio.samples.end(), samples);
+-
+-  ans->samples = samples;
++  auto ans = std::make_unique<SherpaOnnxGeneratedAudio>();
++
++  auto samples = std::make_unique<float[]>(audio.samples.size());
++  std::copy(audio.samples.begin(), audio.samples.end(), samples.get());
++
++  ans->samples = samples.release();
+   ans->n = audio.samples.size();
+   ans->sample_rate = audio.sample_rate;
+ 
+-  return ans;
++  return ans.release();
+ }
+ 
+ static const SherpaOnnxGeneratedAudio *SherpaOnnxOfflineTtsGenerateInternal(
+@@ -1716,16 +1722,16 @@
+     return nullptr;
+   }
+ 
+-  SherpaOnnxGeneratedAudio *ans = new SherpaOnnxGeneratedAudio;
+-
+-  float *samples = new float[audio.samples.size()];
+-  std::copy(audio.samples.begin(), audio.samples.end(), samples);
+-
+-  ans->samples = samples;
++  auto ans = std::make_unique<SherpaOnnxGeneratedAudio>();
++
++  auto samples = std::make_unique<float[]>(audio.samples.size());
++  std::copy(audio.samples.begin(), audio.samples.end(), samples.get());
++
++  ans->samples = samples.release();
+   ans->n = audio.samples.size();
+   ans->sample_rate = audio.sample_rate;
+ 
+-  return ans;
++  return ans.release();
+ }
+ 
+ const SherpaOnnxGeneratedAudio *SherpaOnnxOfflineTtsGenerate(

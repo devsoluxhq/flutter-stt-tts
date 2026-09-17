@@ -1,0 +1,32 @@
+name: stt_tts_firebase_vertexai
+description: Optional legacy Firebase Vertex AI cloud adapter for stt_tts.
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: ">=3.12.0 <4.0.0"
+  flutter: ">=3.44.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  stt_tts:
+    path: ../..
+  firebase_vertexai: "2.2.0"
+  # The legacy package re-exports this SDK. Keep its reviewed implementation
+  # explicit rather than allowing an unreviewed 3.x API/parser update.
+  firebase_ai: "3.2.0"
+  firebase_core: "4.1.0"
+  firebase_auth: "6.0.2"
+  firebase_app_check: "0.4.0+1"
+  http: ^1.6.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+platforms:
+  android:
+  ios:
+  macos:

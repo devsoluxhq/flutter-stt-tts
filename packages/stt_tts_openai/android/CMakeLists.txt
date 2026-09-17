@@ -1,0 +1,16 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(stt_tts_openai LANGUAGES C)
+include("${CMAKE_CURRENT_LIST_DIR}/../cmake/import_openai.cmake")
+if(NOT ANDROID_ABI STREQUAL "arm64-v8a")
+  message(FATAL_ERROR "stt_tts_openai Android baseline requires arm64-v8a")
+endif()
+set(STT_OPENAI_LIBRARY "${CMAKE_CURRENT_LIST_DIR}/../artifacts/android/${ANDROID_ABI}/libstt_tts_openai.so")
+stt_tts_openai_verify("${STT_OPENAI_LIBRARY}" "android-arm64-v8a")
+add_library(stt_tts_openai_rust SHARED IMPORTED)
+set_target_properties(stt_tts_openai_rust PROPERTIES IMPORTED_LOCATION "${STT_OPENAI_LIBRARY}")
+add_library(stt_tts_openai_packaging SHARED "packaging.c")
+target_include_directories(stt_tts_openai_packaging PRIVATE "../native/include")
+target_link_libraries(stt_tts_openai_packaging PRIVATE stt_tts_openai_rust)
+target_link_options(stt_tts_openai_packaging PRIVATE
+  -Wl,-z,max-page-size=16384 -Wl,-z,defs -Wl,-z,relro -Wl,-z,now)
+# Rust CI must separately align the imported .so; this affects only the shim.

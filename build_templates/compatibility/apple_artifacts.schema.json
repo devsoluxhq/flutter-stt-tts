@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "stt_tts Apple static XCFramework artifact manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "project_version",
+    "sherpa_version",
+    "onnxruntime_version",
+    "platform",
+    "sha256",
+    "provenance"
+  ],
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "project_version": {
+      "const": "1.0.0"
+    },
+    "sherpa_version": {
+      "const": "1.13.8"
+    },
+    "onnxruntime_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "platform": {
+      "enum": [
+        "ios",
+        "macos"
+      ]
+    },
+    "sha256": {
+      "type": "object",
+      "minProperties": 3,
+      "propertyNames": {
+        "pattern": "^(include/sherpa-onnx/c-api/c-api[.]h|(SherpaOnnxC|OnnxRuntime)[.]xcframework/.+)$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sherpa_commit",
+        "patches",
+        "toolchain"
+      ],
+      "properties": {
+        "sherpa_commit": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{40}$"
+        },
+        "patches": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "toolchain": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

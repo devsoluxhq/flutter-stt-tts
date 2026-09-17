@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "stt_tts compatibility native artifact manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "project_version",
+    "sherpa_version",
+    "onnxruntime_version",
+    "target",
+    "sherpa_library",
+    "onnxruntime_library",
+    "sha256",
+    "provenance"
+  ],
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "project_version": {
+      "const": "1.0.0"
+    },
+    "sherpa_version": {
+      "const": "1.13.8"
+    },
+    "onnxruntime_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "target": {
+      "enum": [
+        "android-arm64-v8a",
+        "windows-x64",
+        "linux-x64",
+        "linux-arm64"
+      ]
+    },
+    "sherpa_library": {
+      "type": "string",
+      "pattern": "^(lib|bin)/[^/]+$"
+    },
+    "onnxruntime_library": {
+      "type": "string",
+      "pattern": "^(lib|bin)/[^/]+$"
+    },
+    "sherpa_implib": {
+      "type": "string",
+      "pattern": "^lib/[^/]+[.]lib$"
+    },
+    "onnxruntime_implib": {
+      "type": "string",
+      "pattern": "^lib/[^/]+[.]lib$"
+    },
+    "sha256": {
+      "type": "object",
+      "minProperties": 3,
+      "propertyNames": {
+        "pattern": "^(include/sherpa-onnx/c-api/c-api[.]h|(lib|bin)/[^/]+)$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sherpa_commit",
+        "patches",
+        "toolchain"
+      ],
+      "properties": {
+        "sherpa_commit": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{40}$"
+        },
+        "patches": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "toolchain": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "target": {
+            "const": "windows-x64"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "sherpa_implib",
+          "onnxruntime_implib"
+        ]
+      }
+    }
+  ]
+}

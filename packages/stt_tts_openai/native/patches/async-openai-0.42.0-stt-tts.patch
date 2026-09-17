@@ -1,0 +1,166 @@
+--- a/src/client.rs
++++ b/src/client.rs
+@@ -727,36 +727,34 @@
+ }
+ 
+ async fn read_error_response(response: Response) -> OpenAIError {
++    // stt_tts patch: bound provider error bodies and preserve HTTP status even
++    // when the response is HTML or malformed JSON. Never log provider bodies.
+     let status = response.status();
+-    let bytes = match response.bytes().await {
+-        Ok(b) => b,
+-        Err(e) => return OpenAIError::Reqwest(e),
++    let mut stream = response.bytes_stream();
++    let mut body = Vec::new();
++    let deadline = tokio::time::Instant::now() + std::time::Duration::from_millis(50);
++    loop {
++        let chunk = match tokio::time::timeout_at(deadline, stream.next()).await {
++            Ok(Some(Ok(value))) => value,
++            Ok(None) => break,
++            _ => { body.clear(); break; }
++        };
++        if body.len().saturating_add(chunk.len()) > 16 * 1024 {
++            body.clear();
++            break;
++        }
++        body.extend_from_slice(&chunk);
++    }
++    let mut error = match serde_json::from_slice::<WrappedError>(&body) {
++        Ok(wrapped) => wrapped.error,
++        Err(_) => ApiError {
++            message: String::new(), r#type: None, param: None, code: None,
++            misalignment: None,
++        },
+     };
+-
+-    if status.is_server_error() {
+-        // OpenAI does not guarantee server errors are returned as JSON so we cannot deserialize them.
+-        let message: String = String::from_utf8_lossy(&bytes).into_owned();
+-        tracing::warn!("Server error: {status} - {message}");
+-        return OpenAIError::ApiError(ApiErrorResponse {
+-            status_code: status,
+-            api_error: ApiError {
+-                misalignment: None,
+-                message,
+-                r#type: None,
+-                param: None,
+-                code: None,
+-            },
+-        });
+-    }
+-
+-    // Deserialize response body from the error object
+-    match serde_json::from_slice::<WrappedError>(bytes.as_ref()) {
+-        Ok(wrapped) => OpenAIError::ApiError(ApiErrorResponse {
+-            status_code: status,
+-            api_error: wrapped.error,
+-        }),
+-        Err(e) => map_deserialization_error(e, bytes.as_ref()),
+-    }
++    error.message = "provider request failed".into();
++    error.param = None;
++    OpenAIError::ApiError(ApiErrorResponse { status_code: status, api_error: error })
+ }
+ 
+ /// Request which responds with SSE.
+@@ -825,49 +823,42 @@
+ where
+     O: DeserializeOwned + std::marker::Send + 'static,
+ {
+-    let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+-
+-    tokio::spawn(async move {
+-        let byte_stream = response
+-            .bytes_stream()
+-            .map(|r| r.map_err(std::io::Error::other));
+-        let mut event_stream = std::pin::pin!(eventsource_stream::EventStream::new(byte_stream));
+-
+-        // Also observe the consumer dropping the stream: relying on
+-        // `tx.send(..).is_err()` alone would keep this task - and the upstream
+-        // response it holds - alive until the next event arrives, which never
+-        // happens when upstream is open but idle.
+-        while let Some(ev) = tokio::select! {
+-            biased;
+-            _ = tx.closed() => None,
+-            ev = event_stream.next() => ev,
+-        } {
+-            let event = match ev {
+-                Ok(e) => e,
+-                Err(e) => {
+-                    let _ = tx.send(Err(OpenAIError::StreamError(Box::new(
+-                        StreamError::EventStream(e.to_string()),
+-                    ))));
+-                    break;
+-                }
+-            };
+-            if event.data == "[DONE]" {
+-                break;
++    // stt_tts patch: pull-driven transport; no detached producer or hidden queue.
++    // Cap total input before feeding the SSE parser, including unterminated SSE.
++    let mut received = 0_usize;
++    let byte_stream = response.bytes_stream().map(move |result| {
++        let bytes = result.map_err(std::io::Error::other)?;
++        received = received.checked_add(bytes.len())
++            .ok_or_else(|| std::io::Error::other("stream size limit"))?;
++        if received > 512 * 1024 {
++            return Err(std::io::Error::other("stream size limit"));
++        }
++        Ok(bytes)
++    });
++    let event_stream = Box::pin(eventsource_stream::EventStream::new(byte_stream));
++    Box::pin(futures::stream::unfold(
++        (event_stream, event_mapper, false),
++        |(mut event_stream, event_mapper, terminated)| async move {
++            if terminated { return None; }
++            loop {
++                let event = match event_stream.next().await {
++                    Some(Ok(event)) => event,
++                    Some(Err(_)) => return Some((
++                        Err(OpenAIError::StreamError(Box::new(
++                            StreamError::EventStream("stream transport failed".into()),
++                        ))),
++                        (event_stream, event_mapper, true),
++                    )),
++                    None => return None,
++                };
++                if event.data == "[DONE]" { return None; }
++                if event.event == "keepalive" { continue; }
++                let response = event_mapper(event);
++                let terminated = response.is_err();
++                return Some((response, (event_stream, event_mapper, terminated)));
+             }
+-
+-            if event.event == "keepalive" {
+-                continue;
+-            }
+-
+-            let response = event_mapper(event);
+-
+-            if tx.send(response).is_err() {
+-                break;
+-            }
+-        }
+-    });
+-
+-    Box::pin(tokio_stream::wrappers::UnboundedReceiverStream::new(rx))
++        },
++    ))
+ }
+ 
+ #[cfg(all(test, feature = "middleware", not(target_family = "wasm")))]
+--- a/src/error.rs
++++ b/src/error.rs
+@@ -143,9 +143,8 @@
+ }
+ 
+ #[cfg(feature = "_api")]
+-pub(crate) fn map_deserialization_error(e: serde_json::Error, bytes: &[u8]) -> OpenAIError {
+-    let json_content = String::from_utf8_lossy(bytes);
+-    tracing::error!("failed deserialization of: {}", json_content);
+-
+-    OpenAIError::JSONDeserialize(e, json_content.to_string())
++pub(crate) fn map_deserialization_error(_e: serde_json::Error, _bytes: &[u8]) -> OpenAIError {
++    // stt_tts patch: response content must never enter tracing or error messages.
++    let safe = serde_json::Error::io(std::io::Error::other("invalid provider response"));
++    OpenAIError::JSONDeserialize(safe, "[redacted]".into())
+ }

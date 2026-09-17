@@ -1,0 +1,16 @@
+{
+  "upstream_version": "1.13.8",
+  "source_path": "sherpa-onnx/c-api/c-api.cc",
+  "source_url": "https://raw.githubusercontent.com/k2-fsa/sherpa-onnx/v1.13.8/sherpa-onnx/c-api/c-api.cc",
+  "source_sha256": "f4644434e82f95b55d0282b3bb3b661256ae93e209173e0e9ac773a8682b5992",
+  "patched_sha256": "18ef70bcdffd209ce9b8dd8a7c03323253fbcc49f4081a639fd785df20e66013",
+  "patch_sha256": "498123d443f83b4a98fbf6491ad773786b26d9495f57f250a239a891b09a3de0",
+  "patch_file": "sherpa-onnx-1.13.8-owned-results.patch",
+  "scope": [
+    "SherpaOnnxCreateOfflineRecognizer",
+    "SherpaOnnxGetOfflineStreamResult",
+    "SherpaOnnxCreateOfflineTts",
+    "SherpaOnnxOfflineTtsGenerateInternal (both overloads)"
+  ],
+  "status": "source patch; real-model/target qualification required"
+}

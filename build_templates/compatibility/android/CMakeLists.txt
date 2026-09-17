@@ -1,0 +1,11 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(stt_tts LANGUAGES CXX)
+
+if(NOT ANDROID_ABI STREQUAL "arm64-v8a")
+  message(FATAL_ERROR "stt_tts 1.0.0 Android requires arm64-v8a LiteRT artifacts.")
+endif()
+if(NOT DEFINED STT_TTS_ARTIFACT_ROOT)
+  set(STT_TTS_ARTIFACT_ROOT "${CMAKE_CURRENT_LIST_DIR}/../native/prebuilt/android/${ANDROID_ABI}" CACHE PATH "Audited audio artifact directory")
+endif()
+include("${CMAKE_CURRENT_LIST_DIR}/../cmake/stt_tts_native.cmake")
+stt_tts_add_audio(stt_tts_audio "android-${ANDROID_ABI}")

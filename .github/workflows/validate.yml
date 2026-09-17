@@ -1,0 +1,156 @@
+name: Source and contract validation
+
+on:
+  workflow_dispatch:
+  # push:
+  # pull_request:
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_TAG: 3.47.2
+  FLUTTER_COMMIT: d3b14c876900e553bc736ca19295fc09e3853e8e
+  FLUTTER_SUPPRESS_ANALYTICS: 'true'
+  CI: 'true'
+
+jobs:
+  source-and-contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - name: Check active project and packaging gates
+        run: |
+          python3 tool/project.py check
+          python3 -m unittest discover -s tool -p 'test_*.py' -v
+      - name: Install the reviewed Flutter source revision
+        shell: bash
+        run: |
+          git init "$RUNNER_TEMP/flutter-sdk"
+          git -C "$RUNNER_TEMP/flutter-sdk" remote add origin https://github.com/flutter/flutter.git
+          git -C "$RUNNER_TEMP/flutter-sdk" fetch --depth=1 origin "refs/tags/$FLUTTER_TAG:refs/tags/$FLUTTER_TAG"
+          test "$(git -C "$RUNNER_TEMP/flutter-sdk" rev-parse "$FLUTTER_TAG^{commit}")" = "$FLUTTER_COMMIT"
+          git -C "$RUNNER_TEMP/flutter-sdk" checkout --detach "$FLUTTER_COMMIT"
+          echo "$RUNNER_TEMP/flutter-sdk/bin" >> "$GITHUB_PATH"
+      - name: Resolve and analyze the actual independent package graphs
+        shell: bash
+        run: |
+          flutter --version
+          packages=(
+            . example
+            packages/stt_tts_audio_device
+            packages/stt_tts_openai
+            packages/stt_tts_firebase_vertexai
+            app_profiles/local_only app_profiles/openai
+            app_profiles/firebase_vertexai app_profiles/combined
+          )
+          for package in "${packages[@]}"; do
+            (cd "$package" && flutter pub get)
+          done
+          for package in "${packages[@]}"; do
+            (cd "$package" && flutter analyze --no-pub)
+          done
+      - name: Execute genuine Flutter contract, channel and widget tests
+        run: python3 tool/test_flutter_contracts.py --groups pipeline,audio,example
+      - name: Execute model-store filesystem and isolate contracts
+        run: dart test/model_provisioning_harness.dart
+      - name: Execute optional Dart adapter contracts without cloud requests
+        shell: bash
+        run: |
+          mkdir -p build/validation
+          cc -std=c11 -shared -fPIC -O1 -Wall -Wextra -Werror \
+            packages/stt_tts_openai/test/fake_openai.c \
+            -o build/validation/libstt_openai_fake.so
+          dart --packages=packages/stt_tts_openai/.dart_tool/package_config.json \
+            packages/stt_tts_openai/test/worker_probe.dart \
+            "$PWD/build/validation/libstt_openai_fake.so"
+          dart --packages=packages/stt_tts_firebase_vertexai/.dart_tool/package_config.json \
+            packages/stt_tts_firebase_vertexai/test/credential_validation_harness.dart
+          dart --packages=packages/stt_tts_firebase_vertexai/.dart_tool/package_config.json \
+            packages/stt_tts_firebase_vertexai/test/response_validation_harness.dart
+      - name: Verify the actual native bridge against a fake backend
+        run: |
+          python3 tool/project.py fetch-sherpa-header
+          python3 tool/run_native_ffi_probe.py --sherpa-include build/validation/include --packages .dart_tool/package_config.json
+      - name: Verify the pinned upstream allocation-hardening paths
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import json
+          from pathlib import Path
+          import urllib.request
+
+          provenance = json.loads(Path('native/patches/sherpa-onnx-1.13.8-provenance.json').read_text())
+          with urllib.request.urlopen(provenance['source_url'], timeout=30) as response:
+              source = response.read(4 * 1024 * 1024 + 1)
+          if len(source) > 4 * 1024 * 1024:
+              raise SystemExit('Upstream C API source exceeded the download limit.')
+          if hashlib.sha256(source).hexdigest() != provenance['source_sha256']:
+              raise SystemExit('Upstream C API source checksum mismatch.')
+          destination = Path('build/validation/upstream') / provenance['source_path']
+          destination.parent.mkdir(parents=True, exist_ok=True)
+          destination.write_bytes(source)
+          PY
+          python3 tool/run_sherpa_allocation_probe.py \
+            --source-file build/validation/upstream/sherpa-onnx/c-api/c-api.cc \
+            --header-root build/validation/include --sanitizers
+      - name: Build the source-only handoff archive
+        run: python3 tool/project.py archive --output "$RUNNER_TEMP/stt-tts-project.zip"
+
+  # Real engine linking, provider/device tests, latency and native-release
+  # certification are separate release jobs with protected artifact inputs.
+  # This workflow never creates a passing audit report or packages fake engines.
+
+  desktop-device-contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install the system ALSA development interface
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y libasound2-dev pkg-config
+      - name: Check desktop ownership and actual ALSA null-device sequencing
+        working-directory: packages/stt_tts_audio_device
+        shell: bash
+        run: |
+          g++ -std=c++17 -O1 -g -pthread -Wall -Wextra -Werror -pedantic \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            test/native/desktop_audio_core_test.cc -o "$RUNNER_TEMP/desktop_audio_test"
+          UBSAN_OPTIONS=halt_on_error=1 "$RUNNER_TEMP/desktop_audio_test"
+          g++ -std=c++17 -O1 -pthread -Wall -Wextra -Werror \
+            $(pkg-config --cflags alsa) test/native/alsa_backend_test.cc \
+            $(pkg-config --libs alsa) -o "$RUNNER_TEMP/alsa_backend_test"
+          ALSA_CONFIG_PATH="$PWD/test/native/alsa-null.conf" "$RUNNER_TEMP/alsa_backend_test"
+
+  optional-openai-rust:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: packages/stt_tts_openai/native
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install the reviewed optional adapter toolchain
+        run: rustup toolchain install 1.98.1 --profile minimal --component rustfmt
+      - name: Verify the optional feature boundary and compile text transport
+        run: |
+          cargo +1.98.1 fmt --package stt_tts_openai --check
+          disabled_tree="$(cargo +1.98.1 tree --locked --no-default-features --prefix none)"
+          test "$(printf '%s\n' "$disabled_tree" | wc -l)" -eq 1
+          printf '%s\n' "$disabled_tree"
+          cargo +1.98.1 check --locked --features openai --all-targets
+          cargo +1.98.1 tree --locked --features openai -e features
+      - name: Run bounded transport and cancellation tests against localhost
+        run: cargo +1.98.1 test --locked --features openai

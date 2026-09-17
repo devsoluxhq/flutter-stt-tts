@@ -1,0 +1,195 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "stt_tts 1.0.0 reviewed native text/audio audit",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "project_version",
+    "profile",
+    "stage",
+    "target",
+    "review",
+    "evidence",
+    "dart_packages",
+    "native_packages",
+    "linked_targets",
+    "binaries"
+  ],
+  "properties": {
+    "schema": {
+      "const": 2
+    },
+    "project_version": {
+      "const": "1.0.0"
+    },
+    "profile": {
+      "const": "text-audio-only"
+    },
+    "stage": {
+      "enum": [
+        "native-inputs",
+        "final-app"
+      ]
+    },
+    "target": {
+      "type": "string",
+      "minLength": 1
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reviewer",
+        "revision",
+        "complete_native_inventory",
+        "text_audio_only",
+        "unresolved_findings"
+      ],
+      "properties": {
+        "reviewer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "complete_native_inventory": {
+          "const": true
+        },
+        "text_audio_only": {
+          "const": true
+        },
+        "unresolved_findings": {
+          "type": "array",
+          "maxItems": 0
+        }
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "minItems": 5,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "path",
+          "sha256"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "build-graph",
+              "link-map",
+              "dependencies",
+              "symbols",
+              "package-lock"
+            ]
+          },
+          "path": {
+            "$ref": "#/$defs/path"
+          },
+          "sha256": {
+            "$ref": "#/$defs/sha256"
+          }
+        }
+      }
+    },
+    "dart_packages": {
+      "type": "object",
+      "required": [
+        "flutter_gemma",
+        "flutter_gemma_litertlm"
+      ],
+      "properties": {
+        "flutter_gemma": {
+          "const": "1.8.3"
+        },
+        "flutter_gemma_litertlm": {
+          "const": "1.6.4"
+        }
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "linked_targets": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "binaries": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "sha256",
+          "components"
+        ],
+        "properties": {
+          "path": {
+            "$ref": "#/$defs/path"
+          },
+          "sha256": {
+            "$ref": "#/$defs/sha256"
+          },
+          "components": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "native_packages": {
+      "type": "object",
+      "required": [
+        "sherpa-onnx",
+        "onnxruntime",
+        "litert-lm"
+      ],
+      "properties": {
+        "sherpa-onnx": {
+          "const": "1.13.8"
+        },
+        "onnxruntime": {
+          "type": "string",
+          "minLength": 1
+        },
+        "litert-lm": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "$defs": {
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*//)[^\\\\:\\u0000]+$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

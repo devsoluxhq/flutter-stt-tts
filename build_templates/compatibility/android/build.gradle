@@ -1,0 +1,51 @@
+// Standard FFI compatibility route. The host's settings.gradle selects AGP.
+apply plugin: 'com.android.library'
+
+group = 'dev.stt_tts'
+version = '1.0.0'
+
+def pinnedNdk = providers.gradleProperty('sttTtsNdkVersion').orNull
+if (pinnedNdk == null || pinnedNdk.trim().isEmpty()) {
+    throw new GradleException('Set sttTtsNdkVersion in the host gradle.properties to the exact NDK used for the audited audio artifacts.')
+}
+def targetCompileSdk = providers.gradleProperty('sttTtsCompileSdk').orNull
+if (targetCompileSdk == null || !targetCompileSdk.isInteger() || targetCompileSdk.toInteger() < 36) {
+    throw new GradleException('Set sttTtsCompileSdk to at least 36; the pinned flutter_gemma 1.8.3 Android plugin itself compiles with SDK 36.')
+}
+def auditRoot = providers.gradleProperty('sttTtsNativeAuditRoot').orNull
+def auditManifest = providers.gradleProperty('sttTtsNativeAuditManifest').orNull
+if (auditRoot == null || auditRoot.trim().isEmpty() ||
+    auditManifest == null || auditManifest.trim().isEmpty()) {
+    throw new GradleException('Set sttTtsNativeAuditRoot and sttTtsNativeAuditManifest to the reviewed native-inputs inventory for Android arm64-v8a.')
+}
+
+android {
+    namespace = 'dev.stt_tts'
+    compileSdk = targetCompileSdk.toInteger()
+    ndkVersion = pinnedNdk
+
+    defaultConfig {
+        minSdk = 26
+        ndk { abiFilters 'arm64-v8a' }
+        externalNativeBuild {
+            cmake {
+                arguments '-DANDROID_STL=c++_shared',
+                    "-DSTT_TTS_NATIVE_AUDIT_ROOT=${file(auditRoot).absolutePath}",
+                    "-DSTT_TTS_NATIVE_AUDIT_MANIFEST=${file(auditManifest).absolutePath}"
+            }
+        }
+    }
+    externalNativeBuild {
+        cmake {
+            path = file('CMakeLists.txt')
+            version = '3.22.1'
+        }
+    }
+    // Linked IMPORTED CMake shared libraries are packaged through the native
+    // build graph. Do not also copy them into src/main/jniLibs or use pickFirst.
+    // Never use packaging excludes to remove a referenced LiteRT/vision .so:
+    // replace the audited input build and validate its loader dependencies.
+    packaging {
+        jniLibs { useLegacyPackaging = false }
+    }
+}

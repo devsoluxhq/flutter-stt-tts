@@ -1,0 +1,169 @@
+"""Behavioral tests for non-destructive bootstrap and source packaging."""
+from __future__ import annotations
+
+import hashlib
+import os
+from pathlib import Path
+import plistlib
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+import zipfile
+
+import project
+
+
+class ProjectToolTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.directory = Path(self.temporary.name)
+        self.root = self.directory / 'project'
+        self.root.mkdir()
+
+    def write(self, relative, content='source'):
+        file = self.root / relative
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(content)
+        return file
+
+    def test_source_archive_excludes_runtimes_models_credentials_and_caches(self):
+        self.write('lib/voice.dart')
+        self.write('build/libfake.so')
+        self.write('native/prebuilt/linux/x64/artifacts.json')
+        self.write('ios/Frameworks/library/Info.plist')
+        self.write('example/weights.litertlm')
+        self.write('example/.env.production')
+        self.write('example/android/key.properties')
+        self.write('packages/client/native/target/debug/client')
+        self.write('example/linux/flutter/ephemeral/temporary-config.cmake')
+        self.write('packages/client/native/vendor/async-openai/src/lib.rs')
+        self.write('packages/client/native/vendor/async-openai/.cargo_vcs_info.json')
+        self.write('example/android/gradle/wrapper/gradle-wrapper.jar')
+        destination = self.directory / 'project.zip'
+        result = project.archive_source(self.root, destination)
+        self.assertEqual(result['source_files'], 4)
+        with zipfile.ZipFile(destination) as archive:
+            names = set(archive.namelist())
+            self.assertIn('stt-tts/packages/client/native/vendor/async-openai/.cargo_vcs_info.json', names)
+            self.assertIn('stt-tts/example/android/gradle/wrapper/gradle-wrapper.jar', names)
+            manifest = archive.read('stt-tts/MANIFEST.sha256').decode().splitlines()
+            for row in manifest:
+                digest, path = row.split('  ', 1)
+                self.assertEqual(hashlib.sha256(archive.read('stt-tts/' + path)).hexdigest(), digest)
+
+    def test_archive_bytes_are_independent_of_source_mtime(self):
+        source = self.write('lib/voice.dart')
+        first, second = self.directory / 'first.zip', self.directory / 'second.zip'
+        project.archive_source(self.root, first)
+        os.utime(source, (123456, 123456))
+        project.archive_source(self.root, second)
+        self.assertEqual(first.read_bytes(), second.read_bytes())
+
+    def test_archive_rejects_destination_inside_source(self):
+        with self.assertRaisesRegex(project.ProjectError, 'outside'):
+            project.archive_source(self.root, self.root / 'recursive.zip')
+
+    def test_archive_rejects_source_symlinks(self):
+        target = self.directory / 'private.txt'
+        target.write_text('outside source tree')
+        (self.root / 'escaped.dart').symlink_to(target)
+        with self.assertRaisesRegex(project.ProjectError, 'symlinks'):
+            project.archive_source(self.root, self.directory / 'escaped.zip')
+
+    def test_bootstrap_preserves_existing_source_and_platform(self):
+        self.write('example/pubspec.yaml', 'name: custom_example')
+        self.write('example/lib/main.dart', 'authored application')
+        self.write('example/linux/custom.txt', 'custom native host')
+
+        def create(arguments, **unused):
+            staged = Path(arguments[-1])
+            (staged / 'windows').mkdir(parents=True)
+            (staged / 'windows/CMakeLists.txt').write_text('include(flutter/generated_plugins.cmake)')
+            (staged / 'lib').mkdir()
+            (staged / 'lib/main.dart').write_text('default template')
+            (staged / 'pubspec.yaml').write_text('default dependencies')
+            return subprocess.CompletedProcess(arguments, 0)
+
+        with patch.object(project, 'flutter_version', return_value={'frameworkVersion': '3.47.2'}), \
+             patch.object(project.subprocess, 'run', side_effect=create):
+            result = project.bootstrap_example(self.root, 'flutter', ('linux', 'windows'))
+        self.assertEqual(result['platforms'], ['windows'])
+        self.assertEqual((self.root / 'example/lib/main.dart').read_text(), 'authored application')
+        self.assertEqual((self.root / 'example/pubspec.yaml').read_text(), 'name: custom_example')
+        self.assertEqual((self.root / 'example/linux/custom.txt').read_text(), 'custom native host')
+        self.assertTrue((self.root / 'example/windows/CMakeLists.txt').is_file())
+
+    def test_failed_flutter_scaffold_does_not_touch_example(self):
+        self.write('example/pubspec.yaml', 'name: example')
+        self.write('example/lib/main.dart', 'authored')
+        with patch.object(project, 'flutter_version', return_value={'frameworkVersion': '3.47.2'}), \
+             patch.object(project.subprocess, 'run', side_effect=subprocess.CalledProcessError(1, 'flutter')):
+            with self.assertRaises(subprocess.CalledProcessError):
+                project.bootstrap_example(self.root, 'flutter', ('windows',))
+        self.assertFalse((self.root / 'example/windows').exists())
+        self.assertEqual((self.root / 'example/lib/main.dart').read_text(), 'authored')
+
+    def test_failed_host_copy_rolls_back_only_new_directories(self):
+        self.write('example/pubspec.yaml', 'name: example')
+        self.write('example/lib/main.dart', 'authored')
+        self.write('example/linux/custom.txt', 'existing customization')
+
+        def create(arguments, **unused):
+            staged = Path(arguments[-1])
+            (staged / 'windows').mkdir(parents=True)
+            (staged / 'windows/CMakeLists.txt').write_text('include(flutter/generated_plugins.cmake)')
+            return subprocess.CompletedProcess(arguments, 0)
+
+        def fail_copy(source, destination, **unused):
+            (destination / 'partial.txt').write_text('incomplete copy')
+            raise OSError('synthetic disk write failure')
+
+        with patch.object(project, 'flutter_version', return_value={'frameworkVersion': '3.47.2'}), \
+             patch.object(project.subprocess, 'run', side_effect=create), \
+             patch.object(project.shutil, 'copytree', side_effect=fail_copy):
+            with self.assertRaisesRegex(OSError, 'disk write failure'):
+                project.bootstrap_example(self.root, 'flutter', ('linux', 'windows'))
+        self.assertFalse((self.root / 'example/windows').exists())
+        self.assertEqual((self.root / 'example/linux/custom.txt').read_text(), 'existing customization')
+
+    def test_apple_permissions_and_deployment_floors_are_applied(self):
+        for platform, setting in (('ios', 'IPHONEOS_DEPLOYMENT_TARGET'), ('macos', 'MACOSX_DEPLOYMENT_TARGET')):
+            self.write(platform + '/Runner/Info.plist', plistlib.dumps({'CFBundleName': 'existing'}).decode())
+            self.write(platform + '/Runner.xcodeproj/project.pbxproj', setting + ' = 11.0;')
+            self.write(platform + '/Podfile', "# platform :" + ('ios' if platform == 'ios' else 'osx') + ", '11.0'\n")
+        for name in ('DebugProfile.entitlements', 'Release.entitlements'):
+            self.write('macos/Runner/' + name, plistlib.dumps({'com.apple.security.app-sandbox': True}).decode())
+        project.configure_host_permissions(self.root, ('ios', 'macos'))
+        for platform in ('ios', 'macos'):
+            data = plistlib.loads((self.root / platform / 'Runner/Info.plist').read_bytes())
+            self.assertEqual(data['CFBundleName'], 'existing')
+            self.assertIn('NSMicrophoneUsageDescription', data)
+        data = plistlib.loads((self.root / 'macos/Runner/Release.entitlements').read_bytes())
+        self.assertTrue(data['com.apple.security.device.audio-input'])
+        self.assertTrue(data['com.apple.security.app-sandbox'])
+        self.assertIn('= 16.0;', (self.root / 'ios/Runner.xcodeproj/project.pbxproj').read_text())
+        self.assertIn('= 13.0;', (self.root / 'macos/Runner.xcodeproj/project.pbxproj').read_text())
+
+    def test_android_permission_and_minimum_api_are_applied(self):
+        self.write('android/app/src/main/AndroidManifest.xml', '<manifest><application/></manifest>')
+        self.write('android/app/build.gradle.kts', 'defaultConfig { minSdk = flutter.minSdkVersion }')
+        project.configure_host_permissions(self.root, ('android',))
+        self.assertIn('android.permission.RECORD_AUDIO', (self.root / 'android/app/src/main/AndroidManifest.xml').read_text())
+        self.assertIn('minSdk = 26', (self.root / 'android/app/build.gradle.kts').read_text())
+
+    def test_wrong_cached_header_is_rejected_without_network(self):
+        self.write('include/sherpa-onnx/c-api/c-api.h', 'wrong source version')
+        with patch.object(project.urllib.request, 'urlopen') as download:
+            with self.assertRaisesRegex(project.ProjectError, 'unexpected digest'):
+                project.fetch_header(self.root / 'include')
+            download.assert_not_called()
+
+    def test_check_reports_missing_active_platforms(self):
+        with self.assertRaisesRegex(project.ProjectError, 'android/CMakeLists.txt'):
+            project.check_project(self.root)
+
+
+if __name__ == '__main__':
+    unittest.main()

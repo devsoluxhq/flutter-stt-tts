@@ -1,0 +1,162 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:stt-tts:model-manifest:1",
+  "title": "stt-tts model bundle manifest version 1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "bundleId",
+    "bundleVersion",
+    "engine",
+    "family",
+    "files",
+    "licenses",
+    "languages",
+    "backends"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "bundleId": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+    },
+    "bundleVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "engine": {
+      "enum": [
+        "sherpa-onnx-c-api",
+        "litertlm"
+      ]
+    },
+    "family": {
+      "enum": [
+        "whisper",
+        "zipformer-transducer",
+        "zipformer-ctc",
+        "vits",
+        "piper",
+        "qwen3",
+        "gemma4",
+        "other-certified-text"
+      ]
+    },
+    "files": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8192,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "role",
+          "path",
+          "bytes",
+          "sha256"
+        ],
+        "properties": {
+          "role": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 34359738368
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    },
+    "licenses": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 2048
+      },
+      "maxItems": 128,
+      "uniqueItems": true
+    },
+    "languages": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 2,
+        "maxLength": 32
+      },
+      "maxItems": 512,
+      "uniqueItems": true
+    },
+    "backends": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "cpu",
+          "gpu",
+          "npu"
+        ]
+      }
+    },
+    "sampleRate": {
+      "type": "integer",
+      "minimum": 8000,
+      "maximum": 192000
+    },
+    "channels": {
+      "const": 1
+    },
+    "speakerCount": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65536
+    },
+    "quantization": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "minimumAvailableMemoryBytes": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 137438953472
+    },
+    "textOnly": {
+      "type": "boolean"
+    },
+    "contextTokens": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1048576
+    },
+    "notes": {
+      "type": "string",
+      "maxLength": 4096
+    },
+    "featureDim": {
+      "enum": [
+        80,
+        128
+      ]
+    }
+  },
+  "$comment": "The Dart parser enforces additional semantic rules: portable printable-ASCII relative paths with <=32 segments; no reserved manifest filename, traversal, symlinks, case collisions or parent-file collisions; <=128 GiB aggregate; family-specific role sets; 16 kHz mono ASR; declared mono TTS sample rate; explicit textOnly for .litertlm. Repeated phonemizer files must be under espeak-ng-data/. Integrity does not prove model compatibility or authenticity. See docs/MODEL_PROVISIONING.md."
+}

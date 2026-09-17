@@ -1,0 +1,26 @@
+name: stt_tts_example
+description: Local voice conversation example for stt_tts.
+version: 1.0.0+1
+publish_to: none
+
+environment:
+  sdk: ">=3.12.0 <4.0.0"
+  flutter: ">=3.44.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  stt_tts:
+    path: ../
+  stt_tts_audio_device:
+    path: ../packages/stt_tts_audio_device
+  flutter_gemma: "1.8.3"
+  path_provider: "2.1.6"
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

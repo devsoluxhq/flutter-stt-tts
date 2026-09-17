@@ -1,0 +1,124 @@
+// Compiles the actual selected upstream function bodies with fixture model
+// implementations. Allocation failure is injected at every allocation boundary.
+// This exercises C wrapper ownership, not real ONNX/model implementation code.
+#include "sherpa-onnx/c-api/c-api.h"
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <memory>
+#include <new>
+#include <string>
+#include <vector>
+
+static long allocation_count = 0;
+static long fail_after = -1;
+void* operator new(std::size_t count) {
+  if (fail_after == 0) throw std::bad_alloc();
+  if (fail_after > 0) --fail_after;
+  void* value = std::malloc(count == 0 ? 1 : count);
+  if (!value) throw std::bad_alloc();
+  ++allocation_count;
+  return value;
+}
+void* operator new[](std::size_t count) { return ::operator new(count); }
+void operator delete(void* value) noexcept {
+  if (value) { --allocation_count; std::free(value); }
+}
+void operator delete[](void* value) noexcept { ::operator delete(value); }
+void operator delete(void* value, std::size_t) noexcept { ::operator delete(value); }
+void operator delete[](void* value, std::size_t) noexcept { ::operator delete(value); }
+
+#define SHERPA_ONNX_LOGE(...) ((void)0)
+namespace sherpa_onnx {
+struct OfflineRecognizerConfig { bool Validate() const { return true; } };
+struct OfflineTtsConfig { bool Validate() const { return true; } };
+struct OfflineRecognizer {
+  explicit OfflineRecognizer(const OfflineRecognizerConfig&) : memory(std::make_unique<int[]>(8)) {}
+  std::unique_ptr<int[]> memory;
+};
+struct OfflineTts {
+  explicit OfflineTts(const OfflineTtsConfig&) : memory(std::make_unique<int[]>(8)) {}
+  std::unique_ptr<int[]> memory;
+};
+struct OfflineRecognitionResult {
+  std::string text, lang, emotion, event;
+  std::vector<std::string> tokens, segment_texts;
+  std::vector<float> timestamps, durations, ys_log_probs, segment_timestamps, segment_durations;
+  std::string AsJsonString() const { return std::string(64, 'j'); }
+};
+struct GeneratedAudio { std::vector<float> samples; int sample_rate = 22050; };
+struct OfflineStream {
+  OfflineRecognitionResult result;
+  const OfflineRecognitionResult& GetResult() const { return result; }
+};
+}
+struct SherpaOnnxOfflineRecognizer { std::unique_ptr<sherpa_onnx::OfflineRecognizer> impl; };
+struct SherpaOnnxOfflineTts { std::unique_ptr<sherpa_onnx::OfflineTts> impl; };
+struct SherpaOnnxOfflineStream { std::unique_ptr<sherpa_onnx::OfflineStream> impl; };
+static sherpa_onnx::OfflineRecognizerConfig GetOfflineRecognizerConfig(const SherpaOnnxOfflineRecognizerConfig*) { return {}; }
+static sherpa_onnx::OfflineTtsConfig GetOfflineTtsConfig(const SherpaOnnxOfflineTtsConfig*) { return {}; }
+
+@@RECOGNIZER_CREATE@@
+@@RECOGNIZER_DESTROY@@
+@@TTS_CREATE@@
+@@TTS_DESTROY@@
+@@RESULT_CREATE@@
+@@RESULT_DESTROY@@
+@@AUDIO_DESTROY@@
+
+static const SherpaOnnxGeneratedAudio* GenerateResult1(const sherpa_onnx::GeneratedAudio& audio) {
+@@AUDIO_TAIL_1@@
+}
+static const SherpaOnnxGeneratedAudio* GenerateResult2(const sherpa_onnx::GeneratedAudio& audio) {
+@@AUDIO_TAIL_2@@
+}
+
+template <class Create, class Destroy>
+static int FailEveryAllocation(const char* name, Create create, Destroy destroy) {
+  int failures = 0;
+  for (int boundary = 0; boundary < 128; ++boundary) {
+    const long baseline = allocation_count;
+    fail_after = boundary;
+    bool failed = false;
+    try {
+      auto* result = create();
+      fail_after = -1;
+      if (!result) { std::fprintf(stderr, "unexpected null result\n"); return 1; }
+      destroy(result);
+    } catch (const std::bad_alloc&) {
+      fail_after = -1;
+      failed = true;
+      ++failures;
+    }
+    if (allocation_count != baseline) {
+      std::fprintf(stderr, "%s leaked %ld allocation(s) at boundary %d\n", name, allocation_count - baseline, boundary);
+      return 1;
+    }
+    if (!failed) {
+      std::printf("%s: %d allocation-failure boundaries and successful cleanup passed\n", name, failures);
+      return 0;
+    }
+  }
+  return 1;
+}
+
+int main() {
+  SherpaOnnxOfflineRecognizerConfig asr_config{};
+  SherpaOnnxOfflineTtsConfig tts_config{};
+  SherpaOnnxOfflineStream stream{std::make_unique<sherpa_onnx::OfflineStream>()};
+  auto& r = stream.impl->result;
+  r.text = "recognized speech"; r.lang = "en"; r.emotion = "neutral"; r.event = "speech";
+  r.tokens = {"recognized", "speech"}; r.timestamps = {0.0f, 0.3f};
+  r.durations = {0.2f, 0.3f}; r.ys_log_probs = {-0.1f, -0.2f};
+  r.segment_texts = {"recognized speech", "more speech"};
+  r.segment_timestamps = {0.0f, 1.0f}; r.segment_durations = {0.6f, 0.5f};
+  sherpa_onnx::GeneratedAudio audio{{0.1f, -0.2f, 0.3f}, 22050};
+  int result = 0;
+  result |= FailEveryAllocation("ASR construction", [&] { return SherpaOnnxCreateOfflineRecognizer(&asr_config); }, SherpaOnnxDestroyOfflineRecognizer);
+  result |= FailEveryAllocation("TTS construction", [&] { return SherpaOnnxCreateOfflineTts(&tts_config); }, SherpaOnnxDestroyOfflineTts);
+  result |= FailEveryAllocation("ASR result", [&] { return SherpaOnnxGetOfflineStreamResult(&stream); }, SherpaOnnxDestroyOfflineRecognizerResult);
+  result |= FailEveryAllocation("TTS result overload 1", [&] { return GenerateResult1(audio); }, SherpaOnnxDestroyOfflineTtsGeneratedAudio);
+  result |= FailEveryAllocation("TTS result overload 2", [&] { return GenerateResult2(audio); }, SherpaOnnxDestroyOfflineTtsGeneratedAudio);
+  return result;
+}

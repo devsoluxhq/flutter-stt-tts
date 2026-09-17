@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "stt_tts_openai Apple Rust static-link requirements",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "platform",
+    "linkage",
+    "libraries",
+    "frameworks"
+  ],
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "platform": {
+      "enum": [
+        "ios",
+        "macos"
+      ]
+    },
+    "linkage": {
+      "const": "static"
+    },
+    "libraries": {
+      "$ref": "#/$defs/names"
+    },
+    "frameworks": {
+      "$ref": "#/$defs/names"
+    }
+  },
+  "$defs": {
+    "names": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z][A-Za-z0-9_+.-]*$"
+      }
+    }
+  }
+}

@@ -1,0 +1,55 @@
+# Local build state and editor caches.
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+build/
+target/
+.gradle/
+.symlinks/
+.plugin_symlinks/
+ephemeral/
+Pods/
+.idea/
+__pycache__/
+*.py[cod]
+.DS_Store
+coverage/
+
+# Machine-specific settings and signing credentials.
+local.properties
+key.properties
+.env
+.env.*
+*.jks
+*.keystore
+*.p12
+*.p8
+*.mobileprovision
+
+# Provisioned artifacts/models are verified release inputs, not source files.
+native/prebuilt/
+native/artifacts/
+ios/Frameworks/
+macos/Frameworks/
+packages/*/artifacts/
+packages/*/ios/Frameworks/
+packages/*/macos/Frameworks/
+*.onnx
+*.litertlm
+*.gguf
+*.task
+*.so
+*.so.*
+*.dll
+*.dylib
+*.a
+*.o
+*.obj
+*.lib
+*.exe
+*.zip
+*.tar.gz
+
+# Application and reviewed provider lockfiles are retained intentionally.
+# Gradle wrapper JARs generated from the selected Flutter SDK are retained.

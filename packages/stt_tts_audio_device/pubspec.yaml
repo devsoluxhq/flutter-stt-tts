@@ -1,0 +1,30 @@
+name: stt_tts_audio_device
+description: Bounded native push-to-talk capture and consumed-or-flushed PCM playback.
+version: 1.0.0
+publish_to: none
+environment:
+  sdk: ">=3.12.0 <4.0.0"
+  flutter: ">=3.44.0"
+dependencies:
+  flutter:
+    sdk: flutter
+  stt_tts:
+    path: ../..
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: dev.stttts.audio
+        pluginClass: SttTtsAudioDevicePlugin
+      ios:
+        pluginClass: SttTtsAudioDevicePlugin
+      macos:
+        pluginClass: SttTtsAudioDevicePlugin
+      windows:
+        pluginClass: SttTtsAudioDevicePluginCApi
+      linux:
+        pluginClass: SttTtsAudioDevicePlugin
