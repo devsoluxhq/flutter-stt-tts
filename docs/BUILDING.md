@@ -61,9 +61,11 @@ The generated hosts receive these required settings:
 | Host | Applied settings |
 |---|---|
 | Android | `RECORD_AUDIO` permission and application minimum API 26 |
-| iOS | `NSMicrophoneUsageDescription` and deployment target iOS 16 |
-| macOS | Microphone usage description, audio-input sandbox entitlement in debug/release, and deployment target macOS 13 |
+| iOS | `NSMicrophoneUsageDescription`, deployment target iOS 16, and `STRIP_STYLE = non-global` on the Runner target's Release and Profile configurations |
+| macOS | Microphone usage description, audio-input sandbox entitlement in debug/release, deployment target macOS 13, and `STRIP_STYLE = non-global` on the Runner target's Release and Profile configurations |
 | Linux / Windows | Flutter desktop scaffolding with audit environment variables forwarded into CMake before plugins are added |
+
+The Apple strip style keeps the bridge exports in archived apps; see [iOS and macOS](#ios-and-macos). The helper fails if a generated Xcode project lacks exactly one Runner Release and one Runner Profile configuration.
 
 A provisioned project may already include the generated hosts. The helper then reports `unchanged`. Read `example/README.md` for model configuration and application behavior. Its default composition uses local inference; microphone permission still requires the normal operating-system user decision.
 
@@ -148,6 +150,8 @@ The OpenAI adapter follows the same pattern with its own verifier, `packages/stt
 Before native Apple integration (CocoaPods or Swift Package Manager), supply the project's chosen `LICENSE` and real metadata values `STT_TTS_HOMEPAGE`, `STT_TTS_AUTHOR_NAME`, `STT_TTS_AUTHOR_EMAIL`, and `STT_TTS_LICENSE_SPDX`. These are explicit release/integration inputs, not fabricated publication coordinates. The source project and its non-native checks do not require these values. A selected OpenAI adapter also needs its own chosen `LICENSE`, separate from its upstream third-party notice.
 
 The active Apple helpers require regular static arm64 speech archives, retain FFI symbols at the final application link, and rerun the checks before compilation. iOS device and simulator are distinct slices. Engine 1.6.4's macOS companion staging requires the verified upstream procedure or reviewed engine packaging fork described in the build specification; the audio pod must not duplicate those engine assets.
+
+Archived Apple apps also need a host setting that the plugin does not set. Dart resolves the bridge through process symbols (`DynamicLibrary.process()` in `lib/src/audio_native.dart`; the OpenAI adapter does the same), so every `stt_tts_*` function in `native/include/stt_tts_audio.h` must stay in the app executable's export trie. `flutter build ios` and `flutter build macos` run `xcodebuild build`, which does not strip. An archive does: `flutter build ipa`, Xcode's Product > Archive and `xcodebuild archive` strip the installed executable using the app target's Strip Style. Xcode's default for an application, All Symbols (`STRIP_STYLE = all`), removes the bridge exports, and the archived app then fails its first bridge lookup. Set the Runner target's Release and Profile configurations to Non-Global Symbols (`STRIP_STYLE = non-global`; in Xcode, Runner target > Build Settings > Strip Style), as Flutter's C interop guide instructs for [iOS](https://docs.flutter.dev/platform-integration/ios/c-interop#ios-stripping-symbols) and [macOS](https://docs.flutter.dev/platform-integration/macos/c-interop#macos-stripping-symbols). Xcode then strips with `-x`, which removes only local symbols. A Swift package cannot change the host app's build settings, so this is a host requirement for both the CocoaPods and the Swift Package Manager route. The example's iOS and macOS Runner projects carry it, and `tool/project.py bootstrap-example` applies it to newly generated hosts; set it in every other host app. To check an archive, run `xcrun dyld_info -exports` on the archived executable (`Runner.app/Runner` on iOS, `<App>.app/Contents/MacOS/<App>` on macOS) and confirm that it lists every bridge function.
 
 Once target inputs, host configuration, and local models are ready, run `flutter pub get` and `flutter run -d <device-id>` from `example/`. A native build failure identifying an absent audit/artifact is an unmet release input; do not disable the gate to turn it into a runtime crash.
 

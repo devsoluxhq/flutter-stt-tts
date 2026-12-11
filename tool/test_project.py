@@ -14,6 +14,47 @@ import zipfile
 import project
 
 
+# Identifiers follow Flutter's iOS template; the fixture keeps the structure
+# that matters here: project-level, Runner and RunnerTests configurations.
+CONFIGURATION_IDS = {
+    'Project': {'Debug': '97C147031CF9000F007C117D', 'Release': '97C147041CF9000F007C117D',
+                'Profile': '249021D3217E4FDB00AE95B9'},
+    'Runner': {'Debug': '97C147061CF9000F007C117D', 'Release': '97C147071CF9000F007C117D',
+               'Profile': '249021D4217E4FDB00AE95B9'},
+    'RunnerTests': {'Debug': '331C8088294A63A400263BE5', 'Release': '331C8089294A63A400263BE5',
+                    'Profile': '331C808A294A63A400263BE5'},
+}
+
+
+def xcode_configuration(identifier, name, settings):
+    lines = ''.join('\t\t\t\t' + line + '\n' for line in sorted(settings))
+    return (f'\t\t{identifier} /* {name} */ = {{\n\t\t\tisa = XCBuildConfiguration;\n'
+            f'\t\t\tbuildSettings = {{\n{lines}\t\t\t}};\n\t\t\tname = {name};\n\t\t}};\n')
+
+
+def xcode_project(deployment_setting, runner_configurations, runner_extra=()):
+    blocks = []
+    for name in ('Debug', 'Release', 'Profile'):
+        blocks.append(xcode_configuration(CONFIGURATION_IDS['Project'][name], name, [
+            'CLANG_ENABLE_MODULES = YES;', deployment_setting + ' = 11.0;', 'SDKROOT = iphoneos;']))
+        if name in runner_configurations:
+            runner = ['INFOPLIST_FILE = Runner/Info.plist;',
+                      'LD_RUNPATH_SEARCH_PATHS = (\n\t\t\t\t\t"$(inherited)",\n\t\t\t\t\t"@executable_path/Frameworks",\n\t\t\t\t);',
+                      'PRODUCT_NAME = "$(TARGET_NAME)";', 'SWIFT_VERSION = 5.0;', *runner_extra]
+            blocks.append(xcode_configuration(CONFIGURATION_IDS['Runner'][name], name, runner))
+        blocks.append(xcode_configuration(CONFIGURATION_IDS['RunnerTests'][name], name, [
+            'GENERATE_INFOPLIST_FILE = YES;', 'PRODUCT_NAME = "$(TARGET_NAME)";',
+            'TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Runner.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Runner";']))
+    return ('// !$*UTF8*$!\n{\n\tobjects = {\n\n/* Begin XCBuildConfiguration section */\n'
+            + ''.join(blocks) + '/* End XCBuildConfiguration section */\n\t};\n}\n')
+
+
+def configuration(text, target, name):
+    identifier = CONFIGURATION_IDS[target][name]
+    start = text.index(f'{identifier} /* {name} */ = {{')
+    return text[start:text.index(f'name = {name};', start)]
+
+
 class ProjectToolTests(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
@@ -128,13 +169,17 @@ class ProjectToolTests(unittest.TestCase):
         self.assertFalse((self.root / 'example/windows').exists())
         self.assertEqual((self.root / 'example/linux/custom.txt').read_text(), 'existing customization')
 
-    def test_apple_permissions_and_deployment_floors_are_applied(self):
+    def write_apple_host(self, runner_configurations=('Debug', 'Release', 'Profile'), runner_extra=()):
         for platform, setting in (('ios', 'IPHONEOS_DEPLOYMENT_TARGET'), ('macos', 'MACOSX_DEPLOYMENT_TARGET')):
             self.write(platform + '/Runner/Info.plist', plistlib.dumps({'CFBundleName': 'existing'}).decode())
-            self.write(platform + '/Runner.xcodeproj/project.pbxproj', setting + ' = 11.0;')
+            self.write(platform + '/Runner.xcodeproj/project.pbxproj',
+                       xcode_project(setting, runner_configurations, runner_extra))
             self.write(platform + '/Podfile', "# platform :" + ('ios' if platform == 'ios' else 'osx') + ", '11.0'\n")
         for name in ('DebugProfile.entitlements', 'Release.entitlements'):
             self.write('macos/Runner/' + name, plistlib.dumps({'com.apple.security.app-sandbox': True}).decode())
+
+    def test_apple_permissions_and_deployment_floors_are_applied(self):
+        self.write_apple_host()
         project.configure_host_permissions(self.root, ('ios', 'macos'))
         for platform in ('ios', 'macos'):
             data = plistlib.loads((self.root / platform / 'Runner/Info.plist').read_bytes())
@@ -145,6 +190,39 @@ class ProjectToolTests(unittest.TestCase):
         self.assertTrue(data['com.apple.security.app-sandbox'])
         self.assertIn('= 16.0;', (self.root / 'ios/Runner.xcodeproj/project.pbxproj').read_text())
         self.assertIn('= 13.0;', (self.root / 'macos/Runner.xcodeproj/project.pbxproj').read_text())
+
+    def test_apple_archives_keep_bridge_exports(self):
+        self.write_apple_host()
+        project.configure_host_permissions(self.root, ('ios', 'macos'))
+        for platform in ('ios', 'macos'):
+            text = (self.root / platform / 'Runner.xcodeproj/project.pbxproj').read_text()
+            for name in ('Release', 'Profile'):
+                settings = configuration(text, 'Runner', name)
+                self.assertEqual(settings.count('STRIP_STYLE'), 1)
+                # Xcode's alphabetical key order is preserved.
+                self.assertLess(settings.index('PRODUCT_NAME'), settings.index('STRIP_STYLE = "non-global";'))
+                self.assertLess(settings.index('STRIP_STYLE'), settings.index('SWIFT_VERSION'))
+            self.assertNotIn('STRIP_STYLE', configuration(text, 'Runner', 'Debug'))
+            for name in ('Debug', 'Release', 'Profile'):
+                self.assertNotIn('STRIP_STYLE', configuration(text, 'Project', name))
+                self.assertNotIn('STRIP_STYLE', configuration(text, 'RunnerTests', name))
+
+    def test_apple_strip_style_replaces_an_existing_value_idempotently(self):
+        self.write_apple_host(runner_extra=('STRIP_STYLE = all;',))
+        project.configure_host_permissions(self.root, ('ios',))
+        first = (self.root / 'ios/Runner.xcodeproj/project.pbxproj').read_text()
+        for name in ('Release', 'Profile'):
+            settings = configuration(first, 'Runner', name)
+            self.assertEqual(settings.count('STRIP_STYLE'), 1)
+            self.assertIn('STRIP_STYLE = "non-global";', settings)
+        self.assertIn('STRIP_STYLE = all;', configuration(first, 'Runner', 'Debug'))
+        project.configure_host_permissions(self.root, ('ios',))
+        self.assertEqual((self.root / 'ios/Runner.xcodeproj/project.pbxproj').read_text(), first)
+
+    def test_apple_strip_style_requires_runner_release_and_profile(self):
+        self.write_apple_host(runner_configurations=('Debug', 'Release'))
+        with self.assertRaisesRegex(project.ProjectError, 'STRIP_STYLE'):
+            project.configure_host_permissions(self.root, ('ios',))
 
     def test_android_permission_and_minimum_api_are_applied(self):
         self.write('android/app/src/main/AndroidManifest.xml', '<manifest><application/></manifest>')

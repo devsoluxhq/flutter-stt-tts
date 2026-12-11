@@ -30,6 +30,13 @@
   build-tool plugin. That build check also rejects a cached manifest evaluation
   whose link settings no longer match the inputs. The adapter's XCFramework and
   sidecars move to `<platform>/stt_tts_openai/Frameworks/` for both routes.
+- Set `STRIP_STYLE = non-global` on the example's iOS and macOS Runner Release
+  and Profile configurations. Archives (`flutter build ipa`, Xcode archive)
+  otherwise strip the `stt_tts_*` exports that `DynamicLibrary.process()`
+  resolves, and the archived app fails its bridge lookup.
+  `tool/project.py bootstrap-example` applies the same setting to newly
+  generated iOS and macOS hosts. Other host apps need it with either the
+  CocoaPods or the Swift Package Manager route; see `docs/BUILDING.md`.
 
 ## 1.0.0 — initial source project
 

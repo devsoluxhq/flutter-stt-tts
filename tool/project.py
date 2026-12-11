@@ -165,6 +165,53 @@ def flutter_command(executable: str) -> list[str]:
     return [sys.executable, executable] if executable.endswith('.py') else [executable]
 
 
+# Xcode archives (`flutter build ipa`, Product > Archive) strip the app
+# executable with the Runner target's Strip Style. The application default,
+# "all", empties the export trie, so DynamicLibrary.process() can no longer
+# resolve the stt_tts_* bridge. "non-global" (strip -x) keeps global exports,
+# as Flutter's iOS and macOS C interop guides instruct.
+RUNNER_STRIP_STYLE = 'non-global'
+RUNNER_STRIP_CONFIGURATIONS = ('Release', 'Profile')
+_BUILD_CONFIGURATION = re.compile(
+    r'(?P<head>/\* \w+ \*/ = \{\s*isa = XCBuildConfiguration;[^{}]*?buildSettings = \{)'
+    r'(?P<settings>[^{}]*?)(?P<tail>\n[ \t]*\};\s*name = (?P<name>\w+);)')
+
+
+def set_runner_strip_style(text: str, label: str) -> str:
+    """Set STRIP_STYLE on the Runner app target's Release and Profile configurations."""
+    patched: list[str] = []
+
+    def patch(match: re.Match) -> str:
+        settings, name = match['settings'], match['name']
+        # Only the application target reads Runner/Info.plist; RunnerTests
+        # and the Flutter Assemble aggregate target keep their own settings.
+        if name not in RUNNER_STRIP_CONFIGURATIONS or not re.search(
+                r'^[ \t]*INFOPLIST_FILE[ \t]*=[ \t]*Runner/Info\.plist;', settings, re.MULTILINE):
+            return match[0]
+        patched.append(name)
+        value = f'"{RUNNER_STRIP_STYLE}"'
+        settings, count = re.subn(r'^([ \t]*)STRIP_STYLE[ \t]*=[^;\n]*;', r'\g<1>STRIP_STYLE = ' + value + ';',
+                                  settings, flags=re.MULTILINE)
+        if not count:
+            lines = settings.split('\n')
+            keyed = [(index, line) for index, line in enumerate(lines) if line.strip()]
+            require(bool(keyed), f'{label} has an empty Runner {name} configuration.')
+            indent = keyed[0][1][:len(keyed[0][1]) - len(keyed[0][1].lstrip())]
+            # Keep Xcode's alphabetical key order so a later Xcode save is a no-op.
+            position = next((index for index, line in keyed
+                             if line.startswith(indent) and not line[len(indent)].isspace()
+                             and line.strip().strip('"').split(' ')[0] > 'STRIP_STYLE'), len(lines))
+            lines.insert(position, f'{indent}STRIP_STYLE = {value};')
+            settings = '\n'.join(lines)
+        return match['head'] + settings + match['tail']
+
+    text = _BUILD_CONFIGURATION.sub(patch, text)
+    require(sorted(patched) == sorted(RUNNER_STRIP_CONFIGURATIONS),
+            f'{label} must have exactly one Runner Release and one Runner Profile configuration '
+            f'to set STRIP_STYLE; found {sorted(patched) or "none"}.')
+    return text
+
+
 def configure_host_permissions(host: Path, platforms: tuple[str, ...]) -> None:
     description = 'Speech is processed on this device to answer your voice requests.'
     for platform in ('ios', 'macos'):
@@ -182,7 +229,7 @@ def configure_host_permissions(host: Path, platforms: tuple[str, ...]) -> None:
         text, replacements = re.subn(setting + r'\s*=\s*[^;]+;',
                                       setting + ' = ' + minimum + ';', project.read_text())
         require(replacements > 0, f'Flutter scaffold has no {setting} build setting.')
-        project.write_text(text)
+        project.write_text(set_runner_strip_style(text, str(project.relative_to(host))))
         podfile = host / platform / 'Podfile'
         if podfile.is_file():
             sdk = 'ios' if platform == 'ios' else 'osx'
