@@ -104,7 +104,7 @@ module SttTtsOpenAiPod
     spec.summary = 'Optional text-only OpenAI worker bridge.'
     spec.description = 'A C ABI around a pinned async-openai text streaming implementation.'
     spec.homepage = ENV.fetch('STT_TTS_HOMEPAGE')
-    spec.license = { :type => ENV.fetch('STT_TTS_LICENSE_SPDX'), :file => '../LICENSE' }
+    spec.license = { :type => 'MIT', :file => '../LICENSE' }
     spec.author = { ENV.fetch('STT_TTS_AUTHOR_NAME') => ENV.fetch('STT_TTS_AUTHOR_EMAIL') }
     spec.source = { :path => '.' }
     spec.vendored_frameworks = relative

@@ -112,4 +112,8 @@ Create a deterministic source handoff with:
 python3 tool/project.py archive --output ../stt-tts-project.zip
 ```
 
-The ZIP includes source checksums, required SDK patch provenance and lockfiles, and excludes downloaded runtimes/models, build caches, credentials and signing files. `publish_to: none` remains in place until the package's chosen license/metadata and release inputs are established. Third-party license notices are retained separately.
+The ZIP includes source checksums, required SDK patch provenance and lockfiles, and excludes downloaded runtimes/models, build caches, credentials and signing files. `publish_to: none` remains in place until the package metadata and release inputs are established. Third-party license notices are retained separately.
+
+## License
+
+`stt_tts` and its packages are released under the [MIT License](LICENSE). Third-party components keep their own licenses: sherpa-onnx, ONNX Runtime, LiteRT-LM and the Gemma packages, the cloud SDKs, and any models you provision.

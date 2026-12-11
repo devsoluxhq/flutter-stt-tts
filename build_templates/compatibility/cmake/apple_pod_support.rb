@@ -138,7 +138,7 @@ module SttTtsPodSupport
     spec.summary = 'Offline speech C API binding for stt_tts.'
     spec.homepage = ENV.fetch('STT_TTS_HOMEPAGE')
     spec.author = { ENV.fetch('STT_TTS_AUTHOR_NAME') => ENV.fetch('STT_TTS_AUTHOR_EMAIL') }
-    spec.license = { :type => ENV.fetch('STT_TTS_LICENSE_SPDX'), :file => '../LICENSE' }
+    spec.license = { :type => 'MIT', :file => '../LICENSE' }
     spec.source = { :path => '.' }
     spec.source_files = 'stt_tts/Sources/stt_tts/**/*.cc'
     spec.vendored_frameworks = 'stt_tts/Frameworks/SherpaOnnxC.xcframework', 'stt_tts/Frameworks/OnnxRuntime.xcframework'

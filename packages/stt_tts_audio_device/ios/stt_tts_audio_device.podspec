@@ -4,7 +4,7 @@ Pod::Spec.new do |s|
   s.summary = 'Bounded native microphone capture and PCM playback.'
   s.description = 'AVAudioEngine device I/O for the stt_tts offline voice pipeline.'
   s.homepage = 'https://example.invalid/stt-tts'
-  s.license = { :type => 'Proprietary', :text => 'Application-owned source; set a distribution license before publication.' }
+  s.license = { :type => 'MIT', :file => '../LICENSE' }
   s.author = { 'stt-tts contributors' => 'maintainer@example.invalid' }
   s.source = { :path => '.' }
   s.source_files = 'stt_tts_audio_device/Sources/stt_tts_audio_device/**/*.swift'

@@ -26,7 +26,7 @@ PLATFORMS = ('android', 'ios', 'macos', 'linux', 'windows')
 HEADER_URL = 'https://raw.githubusercontent.com/k2-fsa/sherpa-onnx/v1.13.8/sherpa-onnx/c-api/c-api.h'
 HEADER_SHA256 = '2a1b95084be8fd1deb3228fcad2fd3f7f0258b64582f7402281ec174c7b7f4ce'
 REQUIRED_FILES = (
-    'pubspec.yaml', 'analysis_options.yaml', 'lib/stt_tts.dart',
+    'pubspec.yaml', 'LICENSE', 'analysis_options.yaml', 'lib/stt_tts.dart',
     'lib/src/local_voice_brain.dart', 'lib/src/audio_native.dart', 'lib/brain.dart',
     'lib/src/brain/brain_router.dart', 'native/include/stt_tts_audio.h',
     'native/src/stt_tts_audio.cc', 'cmake/stt_tts_native.cmake',

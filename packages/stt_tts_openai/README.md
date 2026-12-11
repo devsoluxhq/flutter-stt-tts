@@ -161,8 +161,10 @@ records reviewed system-library and framework requirements; the podspec and the
 Swift package (`<platform>/stt_tts_openai/Package.swift`, used when Flutter's
 Swift Package Manager integration is on) consume those explicit lists. Both run
 the same verifier, `cmake/apple_support.rb`: at `pod install` or package
-resolution, and again before every build. Supply genuine project metadata
-and the adapter license that both routes require. The root native-artifact audit runs
+resolution, and again before every build. Both require the adapter's MIT
+`LICENSE`; the podspec declares `MIT` and needs genuine project metadata
+(`STT_TTS_HOMEPAGE`, `STT_TTS_AUTHOR_NAME`, `STT_TTS_AUTHOR_EMAIL`). The
+root native-artifact audit runs
 before accepting these binaries; stage the XCFramework inside the audit root and
 make `Frameworks` an absolute symlink to it. The slices are arm64 only, so host
 apps exclude x86_64 for the iOS simulator and macOS. See the iOS and macOS

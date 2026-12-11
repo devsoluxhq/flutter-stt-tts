@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- License the project under the MIT License. Add `LICENSE` to the root and to
+  each package under `packages/`, declare `MIT` in the Apple podspecs, and stop
+  requiring the `STT_TTS_LICENSE_SPDX` integration variable.
 - Raise the toolchain baseline to Flutter 3.50.3 stable and its bundled Dart
   3.14.3. All packages, the example and the profiles now declare
   `sdk: ^3.14.3` and `flutter: '>=3.50.3'`, migrated with `dart migrate`.
