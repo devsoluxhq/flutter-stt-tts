@@ -11,6 +11,11 @@ adapters kept in separate packages.
   official Flutter agent-skill change. It defines the baseline (Flutter 3.50.3+
   stable, bundled Dart 3.14.3+), the protected pins, the upgrade procedure, the
   mandatory verification and the skill-refresh procedure.
+- Read [`.agents/skills/flutter-release-and-publishing/SKILL.md`](.agents/skills/flutter-release-and-publishing/SKILL.md)
+  before any change to the public repository presentation, a pub.dev upload, a
+  publisher transfer, a release tag or a GitHub release. It records the current
+  publication hold, the exposure and quality gates, the verified publisher
+  `devsolux.com` and the recovery rules.
 - Official Flutter skills come from https://github.com/flutter/agent-plugins
   through the client's supported plugin or skill manager. Keep them separate
   from the project-owned skill above.

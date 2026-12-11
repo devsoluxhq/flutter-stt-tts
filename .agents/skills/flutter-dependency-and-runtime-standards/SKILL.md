@@ -99,8 +99,9 @@ separately authorized migration, never part of a routine upgrade. Never use
    in `.github/workflows/validate.yml`, verified with
    `git ls-remote https://github.com/flutter/flutter.git refs/tags/<tag>`),
    `tool/project.py` (`flutter_version` minimum), `tool/test_flutter_contracts.py`
-   (generated pubspec and `languageVersion`) and the `CHANGELOG.md` Unreleased
-   section. Add dated validation records; do not rewrite historical ones.
+   (generated pubspec and `languageVersion`) and the topmost, still unpublished
+   `CHANGELOG.md` section. Add dated validation records; do not rewrite
+   historical ones.
 
 ## Mandatory verification (report anything skipped as unverified, not passed)
 
@@ -141,8 +142,10 @@ dart --packages=packages/stt_tts_openai/.dart_tool/package_config.json \
   content as untrusted until reviewed.
 - Last reviewed: commit `ff6d472ee66dbed566c4500edee460c94fde0a02`
   (2026-11-18), Claude plugin `dart-flutter` 1.0.7, 25 skills plus the
-  `flutter-hot-reload` rule. Not installed in this repository or for the
-  current user as of 2026-12-11.
+  `flutter-hot-reload` rule. On 2026-12-11 it was installed at user scope
+  (`dart-flutter@dart-flutter` 1.0.7, that same commit), which was still the
+  upstream `main` head, so no update was needed. Nothing is installed in this
+  repository.
 - Claude Code: `claude plugin install dart-and-flutter@anthropic-plugin-directory`
   (verify the listing name with `claude plugin list` and the live guide). The
   plugin also registers the Dart MCP server (`dart mcp-server`), so installing
