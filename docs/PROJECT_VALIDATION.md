@@ -201,6 +201,29 @@ reference.
 | `flutter pub publish --dry-run` in a temporary worktree without `publish_to: none` | No errors. `.pubignore` limits the archive to 211 files (385 KB compressed). Two validator warnings remain on the protected Gemma pins (no upper bound on `flutter_gemma`; a single allowed version of `flutter_gemma_litertlm`). A third warning reflected the temporary worktree's uncommitted pubspec change. |
 | Native builds, device and inference tests | Not run: no audited native inputs or models are provisioned |
 
+### OpenAI adapter `rustls` update (11 December 2026)
+
+`packages/stt_tts_openai/native/Cargo.lock` moves `rustls` from 0.23.45 to
+0.23.48 (`cargo update -p rustls --precise 0.23.48`). No other locked package
+changed. 0.23.46 fixes GHSA-c8m5-c952-6cm4, GHSA-h2v8-394m-p7vv,
+GHSA-vp88-798v-h67f and GHSA-w44r-93j7-qv28. 0.23.48 changes the default
+key-exchange order: with the aws-lc-rs provider that this build uses, the client
+now offers `X25519MLKEM768` first, and P-384 before X25519 for classical key
+exchange. The adapter calls no deprecated `ring` provider or QUIC API.
+
+| Check (Rust 1.98.1, macOS arm64) | Result |
+|---|---|
+| `cargo fmt --package stt_tts_openai --check` | Clean |
+| `cargo tree --locked --no-default-features` | One line: no dependencies without the `openai` feature |
+| `cargo check --locked --features openai --all-targets` | Passed, no warnings |
+| `cargo test --locked --features openai` | **15 passed** |
+| Trivy on `native/Cargo.lock` | No vulnerabilities |
+
+The tests use plaintext loopback HTTP, so they do not exercise a TLS
+handshake. The new key-exchange order is not verified against a real provider.
+The vendored upstream `async-openai/Cargo.lock` is unchanged and unused by the
+build.
+
 ## Genuine Flutter source tests and native scope
 
 `tool/test_flutter_contracts.py` creates a separate minimal dependency graph

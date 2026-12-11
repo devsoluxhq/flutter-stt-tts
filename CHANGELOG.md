@@ -104,6 +104,10 @@ Changes before the first release (December 2026):
   `tool/project.py bootstrap-example` applies the same setting to newly
   generated iOS and macOS hosts. Other host apps need it with either the
   CocoaPods or the Swift Package Manager route; see `docs/BUILDING.md`.
+- Update `rustls` in the optional OpenAI adapter's `native/Cargo.lock` from
+  0.23.45 to 0.23.48, fixing GHSA-c8m5-c952-6cm4, GHSA-h2v8-394m-p7vv,
+  GHSA-vp88-798v-h67f and GHSA-w44r-93j7-qv28. TLS handshakes now offer the
+  post-quantum `X25519MLKEM768` key exchange first.
 - Prepare the public repository: rewrite the README, add pub.dev metadata
   (`repository`, `issue_tracker`, `topics`), a `.pubignore` that keeps the
   optional packages, application profiles, documentation sources and
