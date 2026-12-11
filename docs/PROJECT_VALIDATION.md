@@ -115,9 +115,34 @@ toolchain was then upgraded to Flutter **3.50.3** stable, framework commit
 | `flutter build apk`, `flutter build macos`, `flutter build ios --no-codesign` | Stopped at the intended native-input gates (no audited NDK, Frameworks or native-input reports provisioned) |
 | Linux FFI probe, ALSA tests, Linux/Windows builds, Rust tests | Not run on this host |
 
-Flutter 3.50 reports that `stt_tts` and `stt_tts_audio_device` do not yet
-support Swift Package Manager on iOS/macOS, and warns that this will become an
-error in a future Flutter release.
+Flutter 3.50 reported that `stt_tts` and `stt_tts_audio_device` did not yet
+support Swift Package Manager on iOS/macOS, and warned that this will become an
+error in a future Flutter release. The next section records the follow-up.
+
+### Swift Package Manager support (11 December 2026)
+
+Both plugins now carry Swift packages in Flutter's plugin layout and keep their
+CocoaPods podspecs. The `stt_tts` artifact root moved to
+`<platform>/stt_tts/Frameworks/` for both routes. Results on macOS (Xcode
+27.2, Swift 6.4.2, Flutter 3.50.3):
+
+| Check | Result |
+|---|---|
+| `flutter build macos --debug`, `flutter build ios --no-codesign --debug` in `example/` | No Swift Package Manager warning; both fail closed at package resolution with the verifier's missing-`artifacts.json` message |
+| `stt_tts_audio_device` Swift package against Flutter's engine frameworks (iOS Simulator, macOS) | Compiled, no warnings |
+| `stt_tts` Swift package, synthetic test-only fixtures (stub XCFrameworks, the pinned C header, a synthetic schema-2 audit report), macOS app link through Xcode | Built; all 17 bridge functions exported (debug) |
+| Same fixtures, `generic/platform=iOS` and iOS Simulator | Built; the prebuild verifier ran; no warnings |
+| Missing audit environment; changed archive byte; unlisted file | Each build failed with the verifier's message, including incremental builds that reused a cached manifest |
+| CocoaPods podspec evaluated (`pod ipc spec`) against the same synthetic inputs | New `stt_tts/...` source, framework and header paths; gate passed |
+| `tool/project.py check`, Python tooling, contract tests, `flutter analyze` (core, audio device) | Passed (Python: the known case-insensitive-filesystem error only) |
+
+The synthetic fixtures certify the gate and build wiring only; they are not
+release evidence and are not in the repository. Xcode caches evaluated package
+manifests across builds, build directories and `flutter clean`. A manifest-only
+check therefore did not detect a changed archive; the build-tool plugin does.
+Not run: a full CocoaPods install and build with Swift Package Manager disabled,
+a real audited artifact set, the OpenAI adapter,
+and an archived (`flutter build ipa`) release export check.
 
 ## Genuine Flutter source tests and native scope
 

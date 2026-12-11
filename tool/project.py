@@ -32,8 +32,14 @@ REQUIRED_FILES = (
     'native/src/stt_tts_audio.cc', 'cmake/stt_tts_native.cmake',
     'cmake/apple_pod_support.rb', 'android/build.gradle',
     'android/CMakeLists.txt', 'android/src/main/AndroidManifest.xml',
-    'ios/stt_tts.podspec', 'ios/Classes/stt_tts_audio.cc',
-    'macos/stt_tts.podspec', 'macos/Classes/stt_tts_audio.cc',
+    'ios/stt_tts.podspec', 'ios/stt_tts/Package.swift',
+    'ios/stt_tts/Sources/stt_tts/stt_tts_audio.cc',
+    'ios/stt_tts/Sources/stt_tts/include/stt_tts_audio.h',
+    'ios/stt_tts/Plugins/SttTtsVerifyNativeInputs/plugin.swift',
+    'macos/stt_tts.podspec', 'macos/stt_tts/Package.swift',
+    'macos/stt_tts/Sources/stt_tts/stt_tts_audio.cc',
+    'macos/stt_tts/Sources/stt_tts/include/stt_tts_audio.h',
+    'macos/stt_tts/Plugins/SttTtsVerifyNativeInputs/plugin.swift',
     'linux/CMakeLists.txt', 'windows/CMakeLists.txt',
     'tool/audit_native_artifacts.py', 'docs/native_audit.schema.json',
     'tool/apply_sherpa_hardening.py',
@@ -43,7 +49,7 @@ REQUIRED_FILES = (
 EXCLUDED_DIRS = {
     '.git', '.dart_tool', '.gradle', '.symlinks', '.idea', '__pycache__',
     'build', 'target', 'Pods', 'coverage', 'node_modules', '.pub-cache', '.pub',
-    'ephemeral', '.plugin_symlinks',
+    'ephemeral', '.plugin_symlinks', '.build', '.swiftpm',
 }
 EXCLUDED_NAMES = {
     '.DS_Store', '.packages', '.flutter-plugins', '.flutter-plugins-dependencies',
@@ -105,11 +111,23 @@ def check_project(root: Path, require_example: bool = True) -> dict:
                               path.read_text(), re.MULTILINE),
                 f'Core imports a provider/wrapper directly: {path.relative_to(root)}')
     for platform in ('ios', 'macos'):
-        source = root / platform / 'Classes/stt_tts_audio.cc'
-        includes = re.findall(r'^#include\s+"([^"]+)"', source.read_text(), re.MULTILINE)
-        require(len(includes) == 1 and (source.parent / includes[0]).resolve() ==
-                (root / 'native/src/stt_tts_audio.cc').resolve(),
-                f'{platform} must compile the single shared native implementation.')
+        # CocoaPods and Swift Package Manager share these forwarding files.
+        sources = root / platform / 'stt_tts/Sources/stt_tts'
+        for forwarding, shared, purpose in (
+                ('stt_tts_audio.cc', 'native/src/stt_tts_audio.cc', 'compile the single shared native implementation'),
+                ('include/stt_tts_audio.h', 'native/include/stt_tts_audio.h', 'expose the single shared C header')):
+            source = sources / forwarding
+            includes = re.findall(r'^#include\s+"([^"]+)"', source.read_text(), re.MULTILINE)
+            require(len(includes) == 1 and (source.parent / includes[0]).resolve() ==
+                    (root / shared).resolve(),
+                    f'{platform} must {purpose}.')
+        manifest = (root / platform / 'stt_tts/Package.swift').read_text()
+        build_check = (root / platform / 'stt_tts/Plugins/SttTtsVerifyNativeInputs/plugin.swift').read_text()
+        require('verifyNativeInputs()\n\nlet package' in manifest and
+                'cmake/apple_pod_support.rb' in manifest and 'FlutterFramework' in manifest and
+                'plugins: ["SttTtsVerifyNativeInputs"]' in manifest and
+                'prebuildCommand' in build_check and 'cmake/apple_pod_support.rb' in build_check,
+                f'{platform} Swift package must verify audited native inputs before declaring the package.')
     schemas = list((root / 'docs').glob('*.schema.json'))
     for path in schemas:
         json.loads(path.read_text())

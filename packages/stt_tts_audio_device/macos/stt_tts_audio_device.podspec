@@ -7,7 +7,7 @@ Pod::Spec.new do |s|
   s.license = { :type => 'Proprietary', :text => 'Application-owned source; set a distribution license before publication.' }
   s.author = { 'stt-tts contributors' => 'maintainer@example.invalid' }
   s.source = { :path => '.' }
-  s.source_files = 'Classes/**/*'
+  s.source_files = 'stt_tts_audio_device/Sources/stt_tts_audio_device/**/*.swift'
   s.dependency 'FlutterMacOS'
   s.platform = :osx, '12.0'
   s.frameworks = 'AVFoundation'

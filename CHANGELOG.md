@@ -16,6 +16,12 @@
 - Reformat Dart sources for the 3.14 language version, and align the CI Flutter
   pin, the contract-test graph, `tool/project.py` and the docs with the new
   baseline.
+- Add Swift Package Manager support to `stt_tts` and `stt_tts_audio_device`
+  for iOS and macOS, keeping the CocoaPods podspecs. The `stt_tts` package runs
+  the existing Apple native-input verifier at package resolution and, through a
+  local build-tool plugin, before every build. Apple artifacts move to
+  `ios/stt_tts/Frameworks/` and `macos/stt_tts/Frameworks/`, and the shared
+  forwarding sources to `<platform>/stt_tts/Sources/stt_tts/`.
 
 ## 1.0.0 — initial source project
 

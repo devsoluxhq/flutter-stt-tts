@@ -7,13 +7,16 @@ require 'shellwords'
 require 'rbconfig'
 
 module SttTtsPodSupport
+  # pod_directory is the platform directory that holds the podspec. The Swift
+  # package below it (stt_tts/Package.swift) calls this with spec = nil, so
+  # both Apple routes verify the same artifact root.
   def self.configure(spec, pod_directory, platform)
-    artifact_root = File.join(pod_directory, 'Frameworks')
-    artifact_root_real = File.realpath(artifact_root)
+    artifact_root = File.join(pod_directory, 'stt_tts', 'Frameworks')
     manifest_path = File.join(artifact_root, 'artifacts.json')
     unless File.file?(manifest_path)
-      raise "Missing #{manifest_path}; supply the audited Apple artifacts before pod install."
+      raise "Missing #{manifest_path}; supply the audited Apple artifacts before CocoaPods or Swift Package Manager integration."
     end
+    artifact_root_real = File.realpath(artifact_root)
     manifest = JSON.parse(File.read(manifest_path))
     unless manifest['schema'] == 1 && manifest['project_version'] == '1.0.0' &&
            manifest['sherpa_version'] == '1.13.8' && manifest['platform'] == platform &&
@@ -137,8 +140,8 @@ module SttTtsPodSupport
     spec.author = { ENV.fetch('STT_TTS_AUTHOR_NAME') => ENV.fetch('STT_TTS_AUTHOR_EMAIL') }
     spec.license = { :type => ENV.fetch('STT_TTS_LICENSE_SPDX'), :file => '../LICENSE' }
     spec.source = { :path => '.' }
-    spec.source_files = 'Classes/**/*.cc'
-    spec.vendored_frameworks = 'Frameworks/SherpaOnnxC.xcframework', 'Frameworks/OnnxRuntime.xcframework'
+    spec.source_files = 'stt_tts/Sources/stt_tts/**/*.cc'
+    spec.vendored_frameworks = 'stt_tts/Frameworks/SherpaOnnxC.xcframework', 'stt_tts/Frameworks/OnnxRuntime.xcframework'
     spec.static_framework = true
     spec.libraries = 'c++'
     spec.frameworks = 'Foundation', 'Accelerate'
@@ -148,7 +151,7 @@ module SttTtsPodSupport
       'GCC_ENABLE_CPP_EXCEPTIONS' => 'YES',
       'GCC_SYMBOLS_PRIVATE_EXTERN' => 'YES',
       'DEAD_CODE_STRIPPING' => 'YES',
-      'HEADER_SEARCH_PATHS' => '$(inherited) "$(PODS_TARGET_SRCROOT)/../native/include" "$(PODS_TARGET_SRCROOT)/Frameworks/include"'
+      'HEADER_SEARCH_PATHS' => '$(inherited) "$(PODS_TARGET_SRCROOT)/../native/include" "$(PODS_TARGET_SRCROOT)/stt_tts/Frameworks/include"'
     }
     # Dart's runtime lookup does not give the static linker a reference. Keep
     # only this bridge's explicit C surface; never force-load every dependency.

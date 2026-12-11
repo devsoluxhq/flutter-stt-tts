@@ -10,6 +10,9 @@ target/
 .plugin_symlinks/
 ephemeral/
 Pods/
+# Swift Package Manager build state.
+.build/
+.swiftpm/
 .idea/
 __pycache__/
 *.py[cod]
@@ -30,8 +33,8 @@ key.properties
 # Provisioned artifacts/models are verified release inputs, not source files.
 native/prebuilt/
 native/artifacts/
-ios/Frameworks/
-macos/Frameworks/
+ios/stt_tts/Frameworks/
+macos/stt_tts/Frameworks/
 packages/*/artifacts/
 packages/*/ios/Frameworks/
 packages/*/macos/Frameworks/

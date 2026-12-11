@@ -85,8 +85,8 @@ The active compatibility entrypoints expect:
 | Android arm64 | `native/prebuilt/android/arm64-v8a/artifacts.json` |
 | Linux x64 / arm64 | `native/prebuilt/linux/x64/artifacts.json` or `linux/arm64/artifacts.json` |
 | Windows x64 | `native/prebuilt/windows/x64/artifacts.json` |
-| iOS | `ios/Frameworks/artifacts.json`, plus reviewed static Sherpa/ORT XCFrameworks |
-| macOS arm64 | Equivalent files in `macos/Frameworks/` |
+| iOS | `ios/stt_tts/Frameworks/artifacts.json`, plus reviewed static Sherpa/ORT XCFrameworks |
+| macOS arm64 | Equivalent files in `macos/stt_tts/Frameworks/` |
 
 The manifest schemas are under `build_templates/compatibility/`. Generate real checksums from the reviewed outputs. Runtime files, headers, Windows import libraries, source provenance, and all required speech frontends must agree with those contracts. Every C API header is checked against SHA-256 `2a1b95084be8fd1deb3228fcad2fd3f7f0258b64582f7402281ec174c7b7f4ce`.
 
@@ -139,11 +139,13 @@ Use x64 Windows with the reviewed MSVC runtime. Linux supports x64 and arm64 aft
 
 ### iOS and macOS
 
-Use Xcode/CocoaPods and Python 3.10+. Supply `STT_TTS_NATIVE_AUDIT_ROOT` and `STT_TTS_NATIVE_AUDIT_MANIFEST`; optionally set `STT_TTS_AUDIT_PYTHON` to an absolute interpreter path. The OpenAI adapter additionally requires `STT_TTS_NATIVE_AUDIT_TOOL`.
+Use Xcode and Python 3.10+. Both plugins support Swift Package Manager, which Flutter enables by default, and keep their CocoaPods podspecs for projects that turn it off. Supply `STT_TTS_NATIVE_AUDIT_ROOT` and `STT_TTS_NATIVE_AUDIT_MANIFEST`; optionally set `STT_TTS_AUDIT_PYTHON` to an absolute interpreter path. The OpenAI adapter still uses CocoaPods only and additionally requires `STT_TTS_NATIVE_AUDIT_TOOL`.
 
-Before native pod integration, supply the project's chosen `LICENSE` and real metadata values `STT_TTS_HOMEPAGE`, `STT_TTS_AUTHOR_NAME`, `STT_TTS_AUTHOR_EMAIL`, and `STT_TTS_LICENSE_SPDX`. These are explicit release/integration inputs, not fabricated publication coordinates. The source project and its non-native checks do not require these values. A selected OpenAI adapter also needs its own chosen `LICENSE`, separate from its upstream third-party notice.
+Both Apple routes link the same audited inputs under `ios/stt_tts/Frameworks/` or `macos/stt_tts/Frameworks/` and run the same verifier, `cmake/apple_pod_support.rb`. CocoaPods runs it at `pod install` and in a `before_compile` script phase. The Swift package (`<platform>/stt_tts/Package.swift`) runs it when Xcode loads the package and again before every build through its local `SttTtsVerifyNativeInputs` build-tool plugin. Xcode caches evaluated manifests across builds and build directories, so the build-tool plugin is the per-build check. The verifier needs only the Ruby standard library; the Swift package uses `/usr/bin/ruby` unless `STT_TTS_RUBY` names an interpreter. Flutter attaches the plugin's package through a symlink, through a direct package reference in a plugin's own `example/` project, or, when a path dependency's directory name differs from the package name, through an rsync copy under `build/<platform>/SourcePackages/`. The verifier requires every framework binary to resolve inside the audit root, so when the plugin may be copied, provision `<platform>/stt_tts/Frameworks` as an absolute symlink to the staged directory inside the audit root. A relative symlink or a plain directory copy then fails closed.
 
-The active pod helpers require regular static arm64 speech archives, retain FFI symbols at the final application link, and rerun the checks before compilation. iOS device and simulator are distinct slices. Engine 1.6.4's macOS companion staging requires the verified upstream procedure or reviewed engine packaging fork described in the build specification; the audio pod must not duplicate those engine assets.
+Before native Apple integration (CocoaPods or Swift Package Manager), supply the project's chosen `LICENSE` and real metadata values `STT_TTS_HOMEPAGE`, `STT_TTS_AUTHOR_NAME`, `STT_TTS_AUTHOR_EMAIL`, and `STT_TTS_LICENSE_SPDX`. These are explicit release/integration inputs, not fabricated publication coordinates. The source project and its non-native checks do not require these values. A selected OpenAI adapter also needs its own chosen `LICENSE`, separate from its upstream third-party notice.
+
+The active Apple helpers require regular static arm64 speech archives, retain FFI symbols at the final application link, and rerun the checks before compilation. iOS device and simulator are distinct slices. Engine 1.6.4's macOS companion staging requires the verified upstream procedure or reviewed engine packaging fork described in the build specification; the audio pod must not duplicate those engine assets.
 
 Once target inputs, host configuration, and local models are ready, run `flutter pub get` and `flutter run -d <device-id>` from `example/`. A native build failure identifying an absent audit/artifact is an unmet release input; do not disable the gate to turn it into a runtime crash.
 

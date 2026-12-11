@@ -164,6 +164,35 @@ class ProjectToolTests(unittest.TestCase):
         with self.assertRaisesRegex(project.ProjectError, 'android/CMakeLists.txt'):
             project.check_project(self.root)
 
+    def copy_checked_sources(self):
+        source = Path(__file__).resolve().parent.parent
+        for name in project.REQUIRED_FILES:
+            self.write(name, (source / name).read_text())
+
+    def test_check_accepts_shared_apple_sources(self):
+        self.copy_checked_sources()
+        self.assertEqual(project.check_project(self.root, require_example=False)['status'], 'passed')
+
+    def test_check_rejects_swift_package_without_native_input_gate(self):
+        self.copy_checked_sources()
+        manifest = self.root / 'macos/stt_tts/Package.swift'
+        manifest.write_text(manifest.read_text().replace('verifyNativeInputs()\n\nlet package', 'let package'))
+        with self.assertRaisesRegex(project.ProjectError, 'macos Swift package must verify'):
+            project.check_project(self.root, require_example=False)
+
+    def test_check_rejects_swift_package_without_per_build_gate(self):
+        self.copy_checked_sources()
+        manifest = self.root / 'ios/stt_tts/Package.swift'
+        manifest.write_text(manifest.read_text().replace('plugins: ["SttTtsVerifyNativeInputs"]', 'plugins: []'))
+        with self.assertRaisesRegex(project.ProjectError, 'ios Swift package must verify'):
+            project.check_project(self.root, require_example=False)
+
+    def test_check_rejects_forwarding_header_with_private_copy(self):
+        self.copy_checked_sources()
+        self.write('ios/stt_tts/Sources/stt_tts/include/stt_tts_audio.h', '#include "local_copy.h"\n')
+        with self.assertRaisesRegex(project.ProjectError, 'ios must expose the single shared C header'):
+            project.check_project(self.root, require_example=False)
+
 
 if __name__ == '__main__':
     unittest.main()
