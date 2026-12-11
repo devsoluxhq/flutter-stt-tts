@@ -4,8 +4,8 @@ version: 1.0.0+1
 publish_to: none
 
 environment:
-  sdk: ">=3.12.0 <4.0.0"
-  flutter: ">=3.44.0"
+  sdk: ^3.14.3
+  flutter: '>=3.50.3'
 
 dependencies:
   flutter:
@@ -16,6 +16,7 @@ dependencies:
     path: ../packages/stt_tts_audio_device
   flutter_gemma: "1.8.3"
   path_provider: "2.1.6"
+  material_ui: ^1.13.0
 
 dev_dependencies:
   flutter_test:

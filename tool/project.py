@@ -136,8 +136,8 @@ def flutter_version(executable: str) -> dict:
     require(start >= 0, 'Flutter did not return machine-readable version metadata.')
     metadata = json.loads(raw[start:])
     match = re.match(r'^(\d+)\.(\d+)\.(\d+)', metadata.get('frameworkVersion', ''))
-    require(bool(match) and tuple(map(int, match.groups())) >= (3, 44, 0),
-            'The pinned Gemma baseline requires Flutter 3.44.0 or later.')
+    require(bool(match) and tuple(map(int, match.groups())) >= (3, 50, 3),
+            'The project toolchain baseline requires Flutter 3.50.3 or later.')
     return metadata
 
 

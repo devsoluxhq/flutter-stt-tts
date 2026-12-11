@@ -34,14 +34,16 @@ GROUPS = {
 PUBSPEC = '''name: stt_tts_source_validation
 publish_to: none
 environment:
-  sdk: ">=3.12.0 <4.0.0"
+  sdk: ^3.14.3
+  flutter: '>=3.50.3'
 dependencies:
   flutter:
     sdk: flutter
   characters: ^1.4.1
   ffi: ^2.2.0
   path: ^1.9.1
-  crypto: ^3.0.7
+  crypto: ^3.0.8
+  material_ui: ^1.13.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -88,7 +90,7 @@ def main() -> int:
             'name': name,
             'rootUri': source.as_uri() + '/',
             'packageUri': 'lib/',
-            'languageVersion': '3.12',
+            'languageVersion': '3.14',
         })
     config_path.write_text(json.dumps(config, indent=2) + '\n')
     suites = [suite for group in groups for suite in GROUPS[group]]

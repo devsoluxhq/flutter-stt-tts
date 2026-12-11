@@ -86,7 +86,7 @@ class ProjectToolTests(unittest.TestCase):
             (staged / 'pubspec.yaml').write_text('default dependencies')
             return subprocess.CompletedProcess(arguments, 0)
 
-        with patch.object(project, 'flutter_version', return_value={'frameworkVersion': '3.47.2'}), \
+        with patch.object(project, 'flutter_version', return_value={'frameworkVersion': '3.50.3'}), \
              patch.object(project.subprocess, 'run', side_effect=create):
             result = project.bootstrap_example(self.root, 'flutter', ('linux', 'windows'))
         self.assertEqual(result['platforms'], ['windows'])
@@ -98,7 +98,7 @@ class ProjectToolTests(unittest.TestCase):
     def test_failed_flutter_scaffold_does_not_touch_example(self):
         self.write('example/pubspec.yaml', 'name: example')
         self.write('example/lib/main.dart', 'authored')
-        with patch.object(project, 'flutter_version', return_value={'frameworkVersion': '3.47.2'}), \
+        with patch.object(project, 'flutter_version', return_value={'frameworkVersion': '3.50.3'}), \
              patch.object(project.subprocess, 'run', side_effect=subprocess.CalledProcessError(1, 'flutter')):
             with self.assertRaises(subprocess.CalledProcessError):
                 project.bootstrap_example(self.root, 'flutter', ('windows',))
@@ -120,7 +120,7 @@ class ProjectToolTests(unittest.TestCase):
             (destination / 'partial.txt').write_text('incomplete copy')
             raise OSError('synthetic disk write failure')
 
-        with patch.object(project, 'flutter_version', return_value={'frameworkVersion': '3.47.2'}), \
+        with patch.object(project, 'flutter_version', return_value={'frameworkVersion': '3.50.3'}), \
              patch.object(project.subprocess, 'run', side_effect=create), \
              patch.object(project.shutil, 'copytree', side_effect=fail_copy):
             with self.assertRaisesRegex(OSError, 'disk write failure'):
