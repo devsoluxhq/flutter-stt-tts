@@ -46,9 +46,9 @@ final class LocalExampleSessionFactory implements ExampleSessionFactory {
       cancellation.check();
       final manifests = <ModelManifest>[];
       for (final source in sources) {
-        final manifestPath = Directory(
-          source,
-        ).uri.resolve('manifest.json').toFilePath();
+        final manifestPath = Directory(source).uri
+            .resolve('manifest.json')
+            .toFilePath();
         manifests.add(await ModelManifest.read(manifestPath));
         cancellation.check();
       }

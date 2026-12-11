@@ -212,45 +212,39 @@ Future<void> main(List<String> arguments) async {
     },
   );
 
-  await run(
-    'oversized and malformed ASR text is rejected in native code with RAII cleanup',
-    () async {
-      final audio = await open();
-      try {
-        for (final mask in [32, 64]) {
-          setFaults(mask);
-          await fails(
-            () => audio.transcribe(pcm),
-            AudioErrorCode.inferenceFailed,
-          );
-          assertNoTransientOwners();
-        }
-      } finally {
-        setFaults(0);
-        await audio.dispose();
-      }
-    },
-  );
-
-  await run(
-    'supplied lexicon must exist even when espeak resources are also configured',
-    () async {
-      NativeAudioEngine? unexpected;
-      try {
+  await run('oversized and malformed ASR text is rejected in native code with RAII cleanup', () async {
+    final audio = await open();
+    try {
+      for (final mask in [32, 64]) {
+        setFaults(mask);
         await fails(
-          () async => unexpected = await open(
-            config: configuration(
-              lexicon: '$model.missing-lexicon',
-              dataDirectory: File(model).parent.path,
-            ),
-          ),
-          AudioErrorCode.invalidArgument,
+          () => audio.transcribe(pcm),
+          AudioErrorCode.inferenceFailed,
         );
-      } finally {
-        await unexpected?.dispose();
+        assertNoTransientOwners();
       }
-    },
-  );
+    } finally {
+      setFaults(0);
+      await audio.dispose();
+    }
+  });
+
+  await run('supplied lexicon must exist even when espeak resources are also configured', () async {
+    NativeAudioEngine? unexpected;
+    try {
+      await fails(
+        () async => unexpected = await open(
+          config: configuration(
+            lexicon: '$model.missing-lexicon',
+            dataDirectory: File(model).parent.path,
+          ),
+        ),
+        AudioErrorCode.invalidArgument,
+      );
+    } finally {
+      await unexpected?.dispose();
+    }
+  });
 
   await run(
     'Dart output cap releases valid native PCM rejected at managed boundary',

@@ -283,9 +283,9 @@ void runResponseValidationChecks(
       );
       check(classifyFirebaseResponseParseError(StateError('private')) == null);
       check(
-        !const BrainException(
-          BrainFailureCode.unsupportedResponse,
-        ).toString().contains('payload'),
+        !const BrainException(BrainFailureCode.unsupportedResponse)
+            .toString()
+            .contains('payload'),
       );
     },
   );

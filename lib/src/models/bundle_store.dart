@@ -515,9 +515,8 @@ final class ModelBundleStore {
         continue;
       }
       if (entity is! File ||
-          !RegExp(
-            r'^\d{16}-[0-9a-f]{32}\.json$',
-          ).hasMatch(p.basename(entity.path))) {
+          !RegExp(r'^\d{16}-[0-9a-f]{32}\.json$')
+              .hasMatch(p.basename(entity.path))) {
         _recoveryWarnings.add(ModelStoreErrorCode.invalidPath);
         continue;
       }
@@ -603,9 +602,8 @@ final class ModelBundleStore {
         p.join(rootPath, 'activations'),
       ).list(followLinks: false)) {
         if (entity is File &&
-            RegExp(
-              r'^\d{16}-[0-9a-f]{32}\.json$',
-            ).hasMatch(p.basename(entity.path))) {
+            RegExp(r'^\d{16}-[0-9a-f]{32}\.json$')
+                .hasMatch(p.basename(entity.path))) {
           records.add(entity);
         }
       }
@@ -849,9 +847,8 @@ Future<void> _ioWorker(_WorkerStart start) async {
     }
     checkCancelled();
     if (request.copy) {
-      await File(
-        p.join(request.destination!, '_manifest.json'),
-      ).writeAsString(request.manifest.canonicalJson, flush: true);
+      await File(p.join(request.destination!, '_manifest.json'))
+          .writeAsString(request.manifest.canonicalJson, flush: true);
     }
     start.replies.send(
       ModelInstallProgress(

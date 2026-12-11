@@ -136,44 +136,41 @@ void main() {
     },
   );
 
-  test(
-    'play waits for consumption and stop releases it before reusing the session',
-    () async {
-      final played = Completer<void>();
-      final stopped = Completer<void>();
-      final defaultNative = native;
-      native = (call) async {
-        if (call.method == 'play') {
-          await played.future;
-          return null;
-        }
-        if (call.method == 'stop' && !stopped.isCompleted) {
-          played.complete();
-          await stopped.future;
-          return null;
-        }
-        return defaultNative(call);
-      };
-      device = await NativeAudioDevice.open();
-      var consumed = false;
-      final output = device!.play(chunk()).then((_) => consumed = true);
-      await Future<void>.delayed(Duration.zero);
-      expect(consumed, isFalse);
-      expect(() => device!.play(chunk()), throwsA(isA<AudioDeviceException>()));
-      final silence = device!.stop();
-      await Future<void>.delayed(Duration.zero);
-      expect(consumed, isTrue);
-      expect(
-        () => device!.startRecording(),
-        throwsA(isA<AudioDeviceException>()),
-      );
-      stopped.complete();
-      await Future.wait<void>([output, silence]);
-      await device!.startRecording();
-      await device!.cancelRecording();
-      expect(calls.where((call) => call.method == 'dispose'), isEmpty);
-    },
-  );
+  test('play waits for consumption and stop releases it before reusing the session', () async {
+    final played = Completer<void>();
+    final stopped = Completer<void>();
+    final defaultNative = native;
+    native = (call) async {
+      if (call.method == 'play') {
+        await played.future;
+        return null;
+      }
+      if (call.method == 'stop' && !stopped.isCompleted) {
+        played.complete();
+        await stopped.future;
+        return null;
+      }
+      return defaultNative(call);
+    };
+    device = await NativeAudioDevice.open();
+    var consumed = false;
+    final output = device!.play(chunk()).then((_) => consumed = true);
+    await Future<void>.delayed(Duration.zero);
+    expect(consumed, isFalse);
+    expect(() => device!.play(chunk()), throwsA(isA<AudioDeviceException>()));
+    final silence = device!.stop();
+    await Future<void>.delayed(Duration.zero);
+    expect(consumed, isTrue);
+    expect(
+      () => device!.startRecording(),
+      throwsA(isA<AudioDeviceException>()),
+    );
+    stopped.complete();
+    await Future.wait<void>([output, silence]);
+    await device!.startRecording();
+    await device!.cancelRecording();
+    expect(calls.where((call) => call.method == 'dispose'), isEmpty);
+  });
 
   test('play owns a bounded snapshot of caller PCM', () async {
     final original = Float32List.fromList([0.25, -0.25]);

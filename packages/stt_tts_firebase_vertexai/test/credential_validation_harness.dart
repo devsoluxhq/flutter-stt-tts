@@ -31,14 +31,11 @@ void main() {
     now: now,
   );
 
-  test(
-    'structural check accepts plausible claims without claiming authenticity',
-    () {
-      // This signature is intentionally fabricated. The provider, not this local
-      // readiness check, must establish whether a token is authentic.
-      expect(valid(token()), isTrue);
-    },
-  );
+  test('structural check accepts plausible claims without claiming authenticity', () {
+    // This signature is intentionally fabricated. The provider, not this local
+    // readiness check, must establish whether a token is authentic.
+    expect(valid(token()), isTrue);
+  });
   test('rejects expired or immediately expiring credentials', () {
     expect(valid(token(expires: nowSeconds - 1)), isFalse);
     expect(valid(token(expires: nowSeconds + 3)), isFalse);

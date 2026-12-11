@@ -37,10 +37,9 @@ final class FirebaseCredentialSnapshot {
   String toString() => 'FirebaseCredentialSnapshot(redacted)';
 }
 
-typedef FirebaseCredentialReader =
-    Future<FirebaseCredentialSnapshot> Function(
-      FirebaseCredentialContext context,
-    );
+typedef FirebaseCredentialReader = Future<FirebaseCredentialSnapshot> Function(
+  FirebaseCredentialContext context,
+);
 
 /// Use SDK-cached credentials; SDKs may refresh asynchronously when necessary.
 /// The adapter places a deadline around this operation at each turn. A late
@@ -142,9 +141,8 @@ final class FirebaseVertexAiBrain implements CloudBrain {
     final options = _context.app.options;
     if (modelName.isEmpty ||
         modelName.length > 256 ||
-        !RegExp(
-          r'^(?:models/)?[A-Za-z0-9][A-Za-z0-9._-]*$',
-        ).hasMatch(modelName) ||
+        !RegExp(r'^(?:models/)?[A-Za-z0-9][A-Za-z0-9._-]*$')
+            .hasMatch(modelName) ||
         location.isEmpty ||
         location.length > 64 ||
         !RegExp(r'^[a-z0-9-]+$').hasMatch(location) ||
