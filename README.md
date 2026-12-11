@@ -1,119 +1,329 @@
-# Flutter stt-tts
+# stt_tts
 
-A Flutter project for offline speech recognition, local text reasoning, and offline speech synthesis, with separately installed cloud brain adapters and a resident local fallback.
+Offline speech-to-text, local reasoning and text-to-speech for Flutter. The
+plugin binds the sherpa-onnx C API directly for speech and runs a `.litertlm`
+language model through LiteRT-LM. An optional cloud text model can be plugged
+in, and the router falls back to the already loaded local model when the cloud
+is unavailable.
 
-This repository implements the uploaded [project plan](PROJECT_PLAN.md). It contains the Dart package, direct C++/C API audio bridge, active native build integration, model provisioning, device audio plugin, a Material 3 voice example, optional cloud packages, and tests. Supply reviewed native inference artifacts and compatible model files before running the real voice application. Model weights, credentials, signing material, and native runtime distributions are not included.
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-## Start here
+> [!IMPORTANT]
+> **Pre-release.** Version 1.0.0 is not yet published on pub.dev. The Dart
+> contracts, the model store and the turn coordination are covered by tests.
+> No Android, iOS, macOS, Linux or Windows app has yet been built and run with
+> real inference artifacts. See [Project status](#project-status) before you
+> depend on it.
 
-- [Build and platform setup](docs/BUILDING.md): toolchains, active platform folders, native artifacts and audit configuration.
-- [Example application](example/README.md): prepare three model folders, load the models, record, receive a streamed answer, cancel, and unload.
-- [Model provisioning](docs/MODEL_PROVISIONING.md): integrity checks, local import, atomic activation, leases, cancellation and storage recovery.
-- [Current verification record](docs/PROJECT_VALIDATION.md): what ran for this project and what still needs a real target.
-- [Optional cloud profiles](docs/CLOUD_DEPENDENCIES.md): independent dependencies, credentials and fallback behavior.
+## What it does
 
-From the repository root, with Flutter 3.50.3+ (stable) / its bundled Dart 3.14.3+ and Python 3.10+ installed:
+`stt_tts` runs a complete voice turn on the device:
 
-```sh
-python3 tool/project.py check
-python3 tool/project.py doctor --flutter /absolute/path/to/flutter/bin/flutter
-flutter pub get
-flutter analyze --no-pub lib test tool
-```
+1. **Speech recognition.** Whisper and offline Zipformer (transducer or CTC)
+   models run through a C++17 bridge to the
+   [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) **v1.13.8** C API. It
+   uses no high-level speech wrapper.
+2. **Local reasoning.** A text-only `.litertlm` model runs through
+   [`flutter_gemma`](https://pub.dev/packages/flutter_gemma) and its LiteRT-LM
+   engine (`flutter_gemma_litertlm` 1.6.4), selected explicitly with
+   `ModelFileType.litertlm`.
+3. **Speech synthesis.** VITS/Piper voices run through the same bridge.
+   Synthesis proceeds sentence by sentence, and the audio plays at the voice
+   model's own sample rate.
 
-The reviewed source toolchain is Flutter 3.50.3 / Dart 3.14.3. The doctor reports actual missing prerequisites; it does not create native artifacts or audit attestations. Source checks can run before model provisioning. See BUILDING.md before executing a native application build.
+Applications that need a cloud model implement the `CloudBrain` interface or use
+one of the optional adapters in this repository. If the cloud brain is
+unavailable or rejects its credentials, the turn continues on the warm local
+model, and the audio session stays open.
 
-The example's native host folders can be generated without replacing its authored Dart files:
+## Features
 
-```sh
-python3 tool/project.py bootstrap-example --flutter /absolute/path/to/flutter/bin/flutter
-```
+- **Persistent native owners.** Speech recognition, synthesis and the local
+  model each live in their own worker isolate, which owns its native handles.
+  Cancellation never frees memory beneath an active native call.
+- **Typed voice events.** `respond` streams `TranscriptEvent`, `TextDeltaEvent`,
+  `AnswerResetEvent`, `AudioQueuedEvent`, `BrainRouteEvent` and
+  `TurnCompletedEvent`. Response epochs discard audio from superseded answers.
+- **Bounded streaming.** Sentence segmentation, synthesis and playback queues
+  have explicit limits. Playback completes on actual consumption, not on
+  enqueue.
+- **Verified offline models.** Manifests carry SHA-256 inventories. Imports are
+  copied into immutable bundles off the UI isolate. Multi-bundle activation is
+  atomic and follows a smoke test, and leases protect files that are in use.
+  Interrupted imports recover on the next open.
+- **Hybrid routing without cloud dependencies.** The core never imports a cloud
+  SDK. Cloud support is an injected `CloudBrain`, composed by the application.
+- **Fail-closed native builds.** Platform builds stop unless the reviewed
+  sherpa-onnx and ONNX Runtime artifacts and a native-input audit report are
+  supplied. The package never substitutes a test backend in an application.
 
-This helper creates only missing Android, iOS, macOS, Linux and Windows hosts and applies microphone permissions and deployment floors. Existing host customizations remain intact. Once the target's native inputs are configured, run `flutter pub get` and `flutter run -d <device-id>` from `example/`.
+## Libraries
 
-## Packages and public APIs
-
-| Path | Responsibility |
+| Import | Contents |
 |---|---|
-| Root `stt_tts` package | Local inference owners, turn lifecycle, hybrid routing, streaming sentences and bounded TTS/playback queues |
-| `lib/stt_tts.dart` | `LocalVoiceBrain`, `VoiceBrainConfig`, native audio/model configuration and unified execution |
-| `lib/voice.dart` | Pure Dart events, playback contracts and coordinator; suitable for presentation logic and host adapters |
-| `lib/brain.dart` | Pure Dart local/cloud interfaces, typed failures and router |
-| `lib/models.dart` | Pure Dart manifests, verified offline imports, activation and model leases |
-| `lib/models_flutter.dart` | Convert three installed model leases into a real `VoiceBrainConfig` |
-| `packages/stt_tts_audio_device` | Native bounded microphone capture and sample-rate-correct PCM playback |
-| `packages/stt_tts_openai` | Optional Dart FFI / Rust `async-openai` text transport |
-| `packages/stt_tts_firebase_vertexai` | Requested legacy Firebase compatibility adapter |
-| `app_profiles` | Independent local, OpenAI, Firebase and combined dependency/composition profiles |
-| `example` | Local voice app using the actual inference and device APIs |
-| `android`, `ios`, `macos`, `linux`, `windows`, `cmake` | Active standard FFI plugin build integration |
-| `native/patches` | Exact upstream sherpa ownership patch, provenance and allocation-failure reproduction |
-| `tool` and `test` | Source/build gates, manifest generation, tests, native fault probes and source packaging |
+| `package:stt_tts/stt_tts.dart` | `LocalVoiceBrain`, `VoiceBrainConfig`, native ASR/TTS configuration and the full public surface |
+| `package:stt_tts/voice.dart` | Pure Dart voice events, `PcmPlayback`, `SpeechEngine` and the turn coordinator, for UI logic and custom audio adapters |
+| `package:stt_tts/brain.dart` | Pure Dart `LocalTextBrain` and `CloudBrain` contracts, typed failures and the `BrainRouter` |
+| `package:stt_tts/models.dart` | Pure Dart model manifests, verified imports, activation and leases |
+| `package:stt_tts/models_flutter.dart` | `voiceBrainConfigFromBundles`, which turns three leased bundles into a `VoiceBrainConfig` |
 
-The earlier `lib/local_voice_brain.dart` path remains a compatibility export. Core and cloud packages do not form an all-inclusive pub workspace: each optional application resolves its own dependency graph and lockfile.
+## Platform support
 
-## Inference stack
+| Platform | Minimum | Architecture | Native build route |
+|---|---|---|---|
+| Android | API 26 (compile SDK 36 or later) | arm64-v8a | Gradle and CMake 3.22.1 |
+| iOS | 16.0 | arm64 (device and simulator slices) | Swift Package Manager or CocoaPods |
+| macOS | 13.0 | arm64 | Swift Package Manager or CocoaPods |
+| Linux | Not yet established | x64, arm64 | CMake |
+| Windows | Not yet established | x64 | CMake |
 
-Actual Flutter dependency resolution required one correction to the uploaded
-development manifest: ffigen 21 is used because ffigen 22's code_assets 2.x
-constraint conflicts with the pinned LiteRT-LM engine's code_assets 1.x graph.
-This changes binding-generation tooling and preserves the requested engines.
+The integration is implemented for all five platforms, but the verification so
+far is limited:
 
-The core manifest preserves the requested constraints:
+- Dart unit, contract, widget and harness tests pass on macOS.
+- The example's Android Kotlin/Java host compiles.
+- `flutter build apk`, `flutter build ios --no-codesign` and
+  `flutter build macos` stop at the intended native-input gates, because no
+  audited artifacts are provisioned.
+- Linux and Windows builds have not been run.
+- No platform has run real speech recognition, synthesis or local inference.
+
+The details are in [docs/PROJECT_VALIDATION.md](docs/PROJECT_VALIDATION.md).
+
+## Requirements
+
+- Flutter **3.50.3** or later on the stable channel, with its bundled Dart
+  **3.14.3** or later.
+- Python **3.10** or later. Platform builds run the native-input audit
+  (`tool/audit_native_artifacts.py`).
+- The usual platform toolchains: Android SDK, the exact reviewed NDK and CMake
+  3.22.1; Xcode; CMake, Ninja, GTK and the ALSA headers on Linux; MSVC on
+  Windows.
+- Reviewed sherpa-onnx v1.13.8 and ONNX Runtime artifacts for each target. Each
+  target also needs a native-input audit report (schema 2) that covers them
+  and the LiteRT-LM runtime. See [docs/BUILDING.md](docs/BUILDING.md).
+- Three local model bundles: speech recognition, a voice, and a text
+  `.litertlm` model, each described by a `manifest.json`. See
+  [docs/MODEL_PROVISIONING.md](docs/MODEL_PROVISIONING.md).
+
+## Installation
+
+`stt_tts` is not yet published on pub.dev. The native build reads its artifacts
+from inside the plugin directory: `native/prebuilt/<platform>/<abi>/` for
+Android, Linux and Windows, and `ios/stt_tts/Frameworks/` or
+`macos/stt_tts/Frameworks/` for Apple platforms. For that reason, use a local
+checkout as a path dependency:
+
+```sh
+git clone https://github.com/devsoluxhq/flutter-stt-tts.git
+```
 
 ```yaml
-flutter_gemma: ">=1.8.3"
-flutter_gemma_litertlm: "1.6.4"
+dependencies:
+  stt_tts:
+    path: ../flutter-stt-tts
 ```
 
-The audio bridge calls **sherpa-onnx C API v1.13.8** directly. ASR and TTS use separate persistent owner isolates with one shared ONNX Runtime distribution. Supported layouts include Whisper ONNX, offline Zipformer transducer/CTC, and VITS/Piper ONNX. No high-level sherpa or Whisper wrapper is used.
+Then provision the native inputs and the host configuration for each target, as
+[docs/BUILDING.md](docs/BUILDING.md) describes. In summary:
 
-Local reasoning registers `LiteRtLmEngine()`, selects `ModelFileType.litertlm` explicitly and loads a verified absolute model path. Model inference, token accounting and native closure belong to its worker. CPU is the initial compatibility profile. The application fixture pins `flutter_gemma` 1.8.3; the core keeps the requested lower-bound expression. Engine 1.6.4's own Gemma constraint currently limits the compatible intersection to `>=1.8.3 <2.0.0`.
+- **Android.** Set the Gradle properties `sttTtsCompileSdk` (36 or later),
+  `sttTtsNdkVersion`, `sttTtsNativeAuditRoot` and `sttTtsNativeAuditManifest`.
+- **iOS and macOS.** Export `STT_TTS_NATIVE_AUDIT_ROOT` and
+  `STT_TTS_NATIVE_AUDIT_MANIFEST`. The CocoaPods route also needs
+  `STT_TTS_HOMEPAGE`, `STT_TTS_AUTHOR_NAME` and `STT_TTS_AUTHOR_EMAIL`. Set
+  the Runner's Release and Profile **Strip Style** to Non-Global Symbols.
+  Otherwise archived apps lose the bridge exports.
+- **Linux and Windows.** Set the CMake cache variables
+  `STT_TTS_NATIVE_AUDIT_ROOT` and `STT_TTS_NATIVE_AUDIT_MANIFEST`.
 
-The source includes no Diffusers or vision pipeline initialization. Strict absence of prohibited components inside prebuilt native runtimes still requires the source/artifact and final-app audits in BUILDING.md. Selecting CPU or setting `supportImage: false` does not alter the bytes inside a stock native library. The project retains those gates rather than assuming a binary-size saving.
+Without these inputs, every native build stops with an explicit error. This is
+by design: the gates are part of the plugin, not a setup bug.
 
-## Model files and activation
+## Quick start
 
-Create `manifest.json` from actual model files with `python3 tool/create_model_manifest.py --help`. The tool inventories each declared file, computes byte lengths and SHA-256 values, and validates family-specific roles. `--phonemizer espeak-ng-data` includes the complete resource tree for voices that need it. It never invents model hashes or downloads weights.
+The following function imports three model folders into the verified store,
+starts the local workers and runs one voice turn. `playback` is your audio
+output. The repository's `stt_tts_audio_device` package provides a native
+implementation of `PcmPlayback`, `NativeAudioDevice`, which also captures the
+microphone.
 
-The model store copies verified files into immutable managed bundle directories off the UI isolate. It rejects path traversal, symlinks, case collisions, missing files, changed contents and incompatible role sets. Multi-bundle activation publishes one snapshot after a caller-supplied smoke check; a failed check retains the previous active set. Leases protect files while inference owners use them. Local import is the implemented provisioning transport; the package does not promise an unfinished network downloader.
+```dart
+import 'dart:io';
+import 'dart:typed_data';
 
-The example verifies three bundles, loads real ASR/TTS/Gemma owners, runs recognition/synthesis/text-generation smoke checks, and then activates the set. Its source paths must be readable by the running application; use app-accessible locations on sandboxed mobile devices. A model manifest verifies bytes against metadata, not source authenticity or compatibility by itself.
+import 'package:stt_tts/models_flutter.dart';
+import 'package:stt_tts/stt_tts.dart';
 
-## Voice and fallback behavior
+/// Runs one local voice turn and returns the transcript and the spoken answer.
+///
+/// [storeRoot] is an absolute, app-writable directory. [modelFolders] holds
+/// the speech recognition, voice and `.litertlm` model folders, in that order,
+/// each with a `manifest.json`. [utterance] is mono float32 PCM at 16 kHz.
+Future<(String, String)> runVoiceTurn({
+  required String storeRoot,
+  required List<String> modelFolders,
+  required PcmPlayback playback,
+  required Float32List utterance,
+}) async {
+  final store = await ModelBundleStore.open(rootPath: storeRoot);
+  final leases = <ModelBundleLease>[];
+  LocalVoiceBrain? brain;
+  var transcript = '';
+  final answer = StringBuffer();
+  try {
+    for (final folder in modelFolders) {
+      final manifest = await ModelManifest.read(
+        '$folder${Platform.pathSeparator}manifest.json',
+      );
+      final bundle = await store.importDirectory(
+        sourceDirectory: folder,
+        manifest: manifest,
+      );
+      leases.add(await store.lease(bundle));
+    }
 
-The default example is local and half duplex. It captures a bounded completed utterance as finite mono float32 PCM at 16,000 Hz. The coordinator performs STT, streams visible answer text, segments sentences, synthesizes each segment, and plays PCM at the voice model's real output sample rate.
+    final config = voiceBrainConfigFromBundles(
+      asr: leases[0],
+      tts: leases[1],
+      brain: leases[2],
+    );
+    brain = await LocalVoiceBrain.initialize(
+      config: config,
+      playback: playback,
+    );
 
-Use `LocalVoiceBrain.transcribe`, `synthesize`, and `generate` for standalone local operations, or `respond` for the typed voice event stream. Update displayed text on `TextDeltaEvent` and reset an unfinished answer on `AnswerResetEvent`. Native output and playback requests retain their turn/answer epoch so obsolete work is discarded safely.
-
-Cloud use requires an independently installed adapter, `VoiceBrainConfig.allowCloud: true`, and `respond(preferCloud: true)`. The core never imports a cloud SDK. Missing/invalid credentials and supported availability/authentication failures select the already loaded local worker. Provider refusals, unsupported response semantics, invalid prompts and explicit cancellation do not generate a second local answer.
-
-Fallback starts local generation without waiting for failed cloud cleanup. It flushes queued old audio while keeping the device session open; replacement audio waits for that flush acknowledgement. Already spoken audio cannot be retracted. The <150 ms objective measures observed failure to warm-local dispatch on a qualified device; first audible response is a separate metric.
-
-`async_openai` is the Rust import name for the optional `async-openai` crate, not a Dart dependency. The supplied Rust SDK patch bounds transport buffering and error bodies and removes automatic request retries. Its locked source and localhost tests are retained. The requested `firebase_vertexai` package is legacy; its compatible pinned adapter remains separate, with documented transport limits and a future migration profile.
-
-## Ownership and recovery
-
-`PcmPlayback.play` completes after actual consumption or an acknowledged flush, and `stop` retains the open device session. The host owns final audio-device disposal. ASR/TTS/Gemma handles remain in their worker owners; cancellation never frees a pointer beneath an active native call or kills its isolate to satisfy a timeout.
-
-Await cancellation before reusing an interrupted owner. On shutdown, await brain disposal, then device disposal, then release model leases. A thrown cleanup error is not proof that native resources have been freed. The example quarantines leases and prevents reinitialization after an initialization/disposal failure whose cleanup cannot be established; it gives a restart-required message rather than permitting model replacement under a possibly live owner.
-
-The native bridge uses RAII for acquired resources. Apply the included [pinned upstream ownership patch](native/patches/README.md) before producing sherpa native artifacts. Actual extracted upstream allocation paths now pass injected allocation failures; real model implementation faults and each target ABI still require qualification.
-
-## Verification and distribution
-
-Read [PROJECT_VALIDATION.md](docs/PROJECT_VALIDATION.md) for the current project checks. The earlier [review findings](docs/REVIEW_FINDINGS.md) and [reference validation](docs/VALIDATION.md) are retained as historical engineering evidence. Test fakes are confined to test/probe source and never selected by the example's runtime loader.
-
-Full device certification still includes actual model/backend accuracy, target linking and signing, audio routes/permissions, memory/thermal behavior, interruption timing, cloud staging behavior and native binary composition. No model weights or ready-certified inference libraries can be inferred from passing source tests.
-
-Create a deterministic source handoff with:
-
-```sh
-python3 tool/project.py archive --output ../stt-tts-project.zip
+    await for (final event in brain.respond(utterance)) {
+      switch (event) {
+        case TranscriptEvent(:final text):
+          transcript = text;
+        case TextDeltaEvent(:final delta):
+          answer.write(delta);
+        case AnswerResetEvent():
+          // A failed cloud answer is being replaced by the local one.
+          answer.clear();
+        case BrainRouteEvent() || AudioQueuedEvent() || TurnCompletedEvent():
+          break;
+      }
+    }
+  } finally {
+    // Stop the workers first, then release the files they were using.
+    await brain?.dispose();
+    for (final lease in leases) {
+      await lease.release();
+    }
+    await store.close();
+  }
+  return (transcript, answer.toString());
+}
 ```
 
-The ZIP includes source checksums, required SDK patch provenance and lockfiles, and excludes downloaded runtimes/models, build caches, credentials and signing files. `publish_to: none` remains in place until the package metadata and release inputs are established. Third-party license notices are retained separately.
+Create a model manifest from the actual files with
+`python3 tool/create_model_manifest.py --help`. The tool computes sizes and
+SHA-256 hashes and validates the roles that each model family requires. It never
+downloads weights or invents hashes.
+
+`LocalVoiceBrain` also exposes the individual stages, without the turn
+coordinator:
+
+```dart
+/// Answers a spoken question and returns the synthesized reply.
+Future<Float32List> answerAloud(LocalVoiceBrain brain, Float32List pcm) async {
+  final question = await brain.transcribe(pcm);
+  final reply = StringBuffer();
+  await for (final delta in brain.generate(question)) {
+    reply.write(delta);
+  }
+  // Mono PCM at brain.ttsSampleRate.
+  return brain.synthesize(reply.toString());
+}
+```
+
+`brain.cancel()` stops the running turn or stage. Await it before you reuse the
+brain.
+
+## Cloud routing and fallback
+
+The core contains no cloud SDK. To use a cloud model:
+
+1. Implement `CloudBrain` from `package:stt_tts/brain.dart`, or compose one of
+   the optional adapters under [`packages/`](packages/): the OpenAI adapter
+   (Dart FFI to a Rust transport) or the legacy Firebase Vertex AI adapter.
+   These adapters are not published packages.
+2. Pass it to `LocalVoiceBrain.initialize(cloud: ...)` with
+   `VoiceBrainConfig(allowCloud: true, ...)`.
+3. Call `respond(pcm, preferCloud: true)`.
+
+Missing or invalid credentials and supported availability or authentication
+failures switch to the local model. Provider refusals, invalid prompts and
+explicit cancellation do not produce a second local answer. When a partly
+streamed cloud answer is replaced, `AnswerResetEvent` tells the UI to clear it.
+Queued audio is flushed, but speech that has already played cannot be recalled.
+[docs/CLOUD_DEPENDENCIES.md](docs/CLOUD_DEPENDENCIES.md) describes the
+independent dependency profiles under [`app_profiles/`](app_profiles/).
+
+## Lifecycle and disposal
+
+- Call `LocalVoiceBrain.initialize` on the Flutter root isolate, after the
+  models are provisioned.
+- Await `cancel()` before you reuse an interrupted brain.
+- On shutdown, dispose in this order: `brain.dispose()`, then your audio device,
+  then the model leases, then `store.close()`.
+- A thrown cleanup error does not prove that the native resources were freed.
+  If initialization or disposal fails, do not load other models in the same
+  process. The example app asks for a restart instead.
+
+## Example app
+
+[`example/`](example/) is a Material 3 app that runs the real pipeline. It
+imports and verifies three model folders, runs recognition, synthesis and
+generation smoke checks before it activates them, and then offers
+push-to-talk with streamed answers, cancellation and unloading. Read
+[example/README.md](example/README.md) first: the app needs the native inputs
+and model files described above.
+
+## Documentation
+
+- [docs/BUILDING.md](docs/BUILDING.md): toolchains, native artifacts, audit
+  reports and per-platform host configuration.
+- [docs/MODEL_PROVISIONING.md](docs/MODEL_PROVISIONING.md): manifests,
+  verified import, activation, leases and recovery.
+- [docs/CLOUD_DEPENDENCIES.md](docs/CLOUD_DEPENDENCIES.md): optional cloud
+  profiles, credentials and fallback semantics.
+- [native/NATIVE_CONTRACT.md](native/NATIVE_CONTRACT.md) and
+  [native/patches/README.md](native/patches/README.md): the C ABI, ownership
+  rules and the pinned sherpa-onnx hardening patch.
+- [docs/PROJECT_VALIDATION.md](docs/PROJECT_VALIDATION.md): what has been
+  verified, and what still needs real targets.
+- [PROJECT_PLAN.md](PROJECT_PLAN.md): the architecture and implementation plan.
+
+## Project status
+
+The source is complete for the five platforms, but these items are open
+before a stable release:
+
+- **Native qualification.** No target has been built and run with real
+  sherpa-onnx, ONNX Runtime and LiteRT-LM artifacts. Accuracy, latency, memory,
+  audio routes and app size have not been measured on a device.
+- **Distribution model.** Artifacts are read from inside the plugin directory,
+  so a hosted pub.dev install would need them inside the Pub cache. Today, a
+  local checkout is the supported route.
+- **Discontinued dependencies.** `flutter_gemma` and `flutter_gemma_litertlm`
+  are discontinued on pub.dev in favor of `flutter_edge_ai`. A migration is
+  under evaluation in
+  [docs/proposals/flutter_edge_ai_migration.md](docs/proposals/flutter_edge_ai_migration.md).
+- **Optional adapters.** The legacy Firebase adapter depends on
+  `firebase_vertexai`, which is discontinued in favor of `firebase_ai`.
+
+## Contributing
+
+Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md)
+for the local checks that a change has to pass. Never attach model weights,
+credentials or native binaries to an issue or a pull request.
 
 ## License
 
-`stt_tts` and its packages are released under the [MIT License](LICENSE). Third-party components keep their own licenses: sherpa-onnx, ONNX Runtime, LiteRT-LM and the Gemma packages, the cloud SDKs, and any models you provision.
+`stt_tts` and the packages in this repository are released under the
+[MIT License](LICENSE). Third-party components keep their own licenses. These
+include sherpa-onnx, ONNX Runtime, LiteRT-LM, the `flutter_gemma` packages, the
+vendored `async-openai` crate, the cloud SDKs and any models you provision.

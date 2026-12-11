@@ -1,0 +1,79 @@
+# Pub reads this file instead of .gitignore in this directory. Keep the first
+# section identical to .gitignore, then list repository-only content that is not
+# part of the published stt_tts package.
+
+# --- Mirrored from .gitignore ---
+# Local build state and editor caches.
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+build/
+target/
+.gradle/
+.symlinks/
+.plugin_symlinks/
+ephemeral/
+Pods/
+# Swift Package Manager build state.
+.build/
+.swiftpm/
+.idea/
+__pycache__/
+*.py[cod]
+.DS_Store
+coverage/
+
+# Machine-specific settings and signing credentials.
+local.properties
+key.properties
+.env
+.env.*
+*.jks
+*.keystore
+*.p12
+*.p8
+*.mobileprovision
+
+# Provisioned artifacts/models are verified release inputs, not source files.
+native/prebuilt/
+native/artifacts/
+ios/stt_tts/Frameworks/
+macos/stt_tts/Frameworks/
+packages/*/artifacts/
+packages/*/ios/Frameworks/
+packages/*/macos/Frameworks/
+# Swift package artifact roots; no trailing slash, so a symlink is ignored too.
+packages/*/ios/*/Frameworks
+packages/*/macos/*/Frameworks
+*.onnx
+*.litertlm
+*.gguf
+*.task
+*.so
+*.so.*
+*.dll
+*.dylib
+*.a
+*.o
+*.obj
+*.lib
+*.exe
+*.zip
+*.tar.gz
+
+# --- Repository-only content ---
+# Separately versioned optional packages and application composition roots.
+/packages/
+/app_profiles/
+# Maintainer and agent tooling.
+/.agents/
+/.github/
+/AGENTS.md
+/CONTRIBUTING.md
+/Makefile
+/tool/test_*.py
+# Planning records and project documentation. The README links to these files
+# on GitHub; Pub's layout convention would also expect "doc", not "docs".
+/PROJECT_PLAN.md
+/docs/

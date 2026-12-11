@@ -176,6 +176,31 @@ evidence and are not in the repository. Not run: the real Rust XCFramework and
 its audit, the adapter in the `openai` or `combined` profile together with the
 core's gate, a full CocoaPods install and build, and an archived release export.
 
+### Public repository preparation (11 December 2026)
+
+The repository was prepared for public visibility. pub.dev publication is on
+hold, and the root pubspec keeps `publish_to: none` (see
+`.agents/skills/flutter-release-and-publishing/SKILL.md`). The only source
+change is one doc comment in `lib/src/audio_native.dart` that dartdoc read as a
+reference.
+
+| Check (macOS arm64 host, Flutter 3.50.3 / Dart 3.14.3) | Result |
+|---|---|
+| `tool/project.py check` | Passed |
+| Python tooling | 51 tests, 1 error: the known case-insensitive-filesystem test |
+| `flutter pub get` and `flutter analyze --no-pub --fatal-infos --fatal-warnings` in all nine roots | Resolved; no issues |
+| `dart format --set-exit-if-changed` on first-party Dart | Clean |
+| Genuine Flutter source tests | **44 passed** |
+| Router, race, revision, coordinator, sentence and model-store harnesses | 13 + 5 + 5 + 13 + 13 + 17 groups passed |
+| Firebase credentials and responses | 10 + 15 groups passed |
+| OpenAI Dart worker (macOS fake ABI) | 14 cases passed |
+| `dart doc --dry-run` for the root package | 0 warnings, 0 errors |
+| README Dart snippets, analyzed in a temporary package with a path dependency | No issues |
+| Gitleaks over all history and the tree | One reviewed false positive: the readable `AIza…` placeholder in the Firebase adapter's credential tests |
+| Trivy (Pub and Cargo lockfiles) | Pub lockfiles clean. The OpenAI adapter's `native/Cargo.lock` has `rustls` 0.23.45 with one medium and three low advisories, fixed in 0.23.46. The vendored upstream `async-openai/Cargo.lock`, which this build does not use, lists older `openssl`, `quinn-proto` and `rustls` versions. |
+| `flutter pub publish --dry-run` in a temporary worktree without `publish_to: none` | No errors. `.pubignore` limits the archive to 211 files (385 KB compressed). Two validator warnings remain on the protected Gemma pins (no upper bound on `flutter_gemma`; a single allowed version of `flutter_gemma_litertlm`). A third warning reflected the temporary worktree's uncommitted pubspec change. |
+| Native builds, device and inference tests | Not run: no audited native inputs or models are provisioned |
+
 ## Genuine Flutter source tests and native scope
 
 `tool/test_flutter_contracts.py` creates a separate minimal dependency graph
@@ -290,6 +315,8 @@ Passing its source and parser checks does not establish full HTTP abort or a
 bound on every allocation inside that upstream transport. Strict transport
 requirements need the qualified SDK patch/migration described in its README.
 
-`publish_to: none` remains until the owner chooses project licensing and
-publication metadata. No model weights, credentials, signing files, downloaded
-runtime distributions, or fabricated audit attestations are in the source ZIP.
+The project is MIT-licensed and its pub.dev metadata is set. `publish_to: none`
+remains while publication is on hold for native qualification, the hosted
+distribution model and the discontinued Gemma dependencies. No model weights,
+credentials, signing files, downloaded runtime distributions, or fabricated
+audit attestations are in the source ZIP.

@@ -1,6 +1,19 @@
 name: stt_tts
-description: Offline speech and local reasoning with optional cloud brain adapters.
+description: >-
+  Offline speech-to-text and text-to-speech through the sherpa-onnx C API, plus
+  local LiteRT-LM reasoning with optional cloud routing and local fallback.
 version: 1.0.0
+repository: https://github.com/devsoluxhq/flutter-stt-tts
+issue_tracker: https://github.com/devsoluxhq/flutter-stt-tts/issues
+topics:
+  - speech-to-text
+  - text-to-speech
+  - offline
+  - ffi
+  - llm
+# Publication is on hold until native targets are qualified and the
+# discontinued Gemma dependencies are resolved. See
+# .agents/skills/flutter-release-and-publishing/SKILL.md.
 publish_to: none
 
 environment:
