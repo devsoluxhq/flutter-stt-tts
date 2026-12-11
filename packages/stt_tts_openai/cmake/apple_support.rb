@@ -7,12 +7,20 @@ require 'shellwords'
 require 'rbconfig'
 
 module SttTtsOpenAiPod
+  # directory is the platform directory that holds the podspec. The Swift
+  # package below it (stt_tts_openai/Package.swift) and its build-tool plugin
+  # call this with spec = nil, so both Apple routes verify the same inputs.
+  # With spec = nil it returns the verified link settings.
   def self.configure(spec, directory, platform)
     raise 'Unsupported OpenAI Apple platform' unless %w[ios macos].include?(platform)
     package = File.expand_path('..', directory)
-    # CocoaPods file patterns must remain below the podspec directory.
-    relative = 'Frameworks/stt_tts_openai.xcframework'
+    # CocoaPods file patterns must remain below the podspec directory, and
+    # Swift Package Manager binary targets below the package directory.
+    relative = 'stt_tts_openai/Frameworks/stt_tts_openai.xcframework'
     framework = File.join(directory, relative)
+    unless File.directory?(framework)
+      raise "Missing #{framework}; supply the reviewed OpenAI XCFramework before CocoaPods or Swift Package Manager integration."
+    end
     framework_real = File.realpath(framework)
     inventory_path = "#{framework}.files.json"
     link_path = "#{framework}.link.json"
@@ -79,10 +87,17 @@ module SttTtsOpenAiPod
 
     header = File.join(package, 'native/include/stt_tts_openai.h')
     license = File.join(package, 'LICENSE')
-    raise 'Supply the chosen adapter LICENSE before CocoaPods integration' unless File.file?(license)
+    unless File.file?(license)
+      raise 'Supply the chosen adapter LICENSE before CocoaPods or Swift Package Manager integration'
+    end
     retained_symbols = File.read(header).scan(/\b(stt_openai_[a-z0-9_]+)\s*\(/).flatten.uniq
     raise 'OpenAI bridge header declares no FFI functions' if retained_symbols.empty?
-    return if spec.nil?
+    if spec.nil?
+      return {
+        'libraries' => linkage['libraries'], 'frameworks' => linkage['frameworks'],
+        'retained_symbols' => retained_symbols
+      }
+    end
 
     spec.name = 'stt_tts_openai'
     spec.version = '1.0.0'
@@ -126,5 +141,36 @@ module SttTtsOpenAiPod
       spec.platform = :osx, '13.0'
       spec.dependency 'FlutterMacOS'
     end
+  end
+
+  # Swift Package Manager manifest: verifies the inputs, as `pod install`
+  # does, and prints the verified link settings as the last output line.
+  def self.swift_package_manifest(directory, platform)
+    $stdout.puts JSON.generate(configure(nil, directory, platform))
+  rescue StandardError => e
+    swift_package_reject(e)
+  end
+
+  # Swift Package Manager build-tool plugin: verifies the inputs before every
+  # build, as the before_compile script phase does. Xcode caches the evaluated
+  # manifest across builds, so the plugin also passes the link settings that
+  # this cached evaluation applied; they must still match the verified inputs.
+  def self.swift_package_build(directory, platform, applied_json)
+    verified = configure(nil, directory, platform)
+    applied = JSON.parse(applied_json)
+    return if applied == verified
+    raise "The cached Swift package manifest links #{JSON.generate(applied)}, but the verified " \
+          "inputs require #{JSON.generate(verified)}. Xcode re-evaluates Package.swift only when " \
+          'it or the build environment changes, not after flutter clean. Remove Swift Package ' \
+          "Manager's manifest cache (~/Library/Caches/org.swift.swiftpm/manifests) and build again."
+  rescue StandardError => e
+    swift_package_reject(e)
+  end
+
+  # Xcode reports "error:" lines from a prebuild command as build errors, so
+  # Flutter shows the reason instead of only the plugin's exit status.
+  def self.swift_package_reject(error)
+    $stderr.puts "error: stt_tts_openai: #{error.message.split.join(' ')}"
+    exit 1
   end
 end

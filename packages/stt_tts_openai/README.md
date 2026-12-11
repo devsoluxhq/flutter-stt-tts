@@ -139,9 +139,9 @@ The platform files expect reviewed binaries from that CI pipeline:
 | Platform | Rust target | Artifact path relative to package |
 |---|---|---|
 | Android arm64 | `aarch64-linux-android` | `artifacts/android/arm64-v8a/libstt_tts_openai.so` |
-| iOS device | `aarch64-apple-ios` | `ios/Frameworks/stt_tts_openai.xcframework` |
+| iOS device | `aarch64-apple-ios` | `ios/stt_tts_openai/Frameworks/stt_tts_openai.xcframework` |
 | iOS simulator | `aarch64-apple-ios-sim` | Simulator slice in the same XCFramework |
-| macOS arm64 | `aarch64-apple-darwin` | `macos/Frameworks/stt_tts_openai.xcframework` |
+| macOS arm64 | `aarch64-apple-darwin` | `macos/stt_tts_openai/Frameworks/stt_tts_openai.xcframework` |
 | Linux x86_64 | `x86_64-unknown-linux-gnu` | `artifacts/linux/x86_64/libstt_tts_openai.so` |
 | Linux arm64 | `aarch64-unknown-linux-gnu` | `artifacts/linux/arm64/libstt_tts_openai.so` |
 | Windows x64 | `x86_64-pc-windows-msvc` | `artifacts/windows/x86_64/stt_tts_openai.dll` |
@@ -155,12 +155,18 @@ small real dependency edge so AGP packages the Rust library. Do not also copy it
 through `jniLibs` or add `pickFirst` to mask duplicates. Android's optional adapter
 manifest adds INTERNET; the offline core need not request network access.
 
-Apple CI packages static libraries under each pod's `Frameworks` directory and
-preserves the six FFI symbols in the final host link. A sibling `.link.json`
-records reviewed system-library and framework requirements; the podspec consumes
-those explicit lists. Supply genuine project metadata and the adapter license
-required by the podspec. The root native-artifact audit runs before accepting
-these binaries. macOS host applications
+Apple CI packages static libraries under `<platform>/stt_tts_openai/Frameworks`
+and preserves the six FFI symbols in the final host link. A sibling `.link.json`
+records reviewed system-library and framework requirements; the podspec and the
+Swift package (`<platform>/stt_tts_openai/Package.swift`, used when Flutter's
+Swift Package Manager integration is on) consume those explicit lists. Both run
+the same verifier, `cmake/apple_support.rb`: at `pod install` or package
+resolution, and again before every build. Supply genuine project metadata
+and the adapter license that both routes require. The root native-artifact audit runs
+before accepting these binaries; stage the XCFramework inside the audit root and
+make `Frameworks` an absolute symlink to it. The slices are arm64 only, so host
+apps exclude x86_64 for the iOS simulator and macOS. See the iOS and macOS
+section of the root `docs/BUILDING.md`. macOS host applications
 enable their outgoing-network sandbox entitlement only in hybrid profiles.
 Do not change ATS to permit cleartext endpoints.
 

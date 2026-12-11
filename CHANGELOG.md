@@ -22,6 +22,14 @@
   local build-tool plugin, before every build. Apple artifacts move to
   `ios/stt_tts/Frameworks/` and `macos/stt_tts/Frameworks/`, and the shared
   forwarding sources to `<platform>/stt_tts/Sources/stt_tts/`.
+- Add Swift Package Manager support to the optional `stt_tts_openai` adapter
+  for iOS and macOS, keeping its CocoaPods podspecs. The Swift package runs the
+  adapter's Apple verifier at package resolution, links exactly the libraries
+  and frameworks of the verified `.link.json` plus the retained bridge
+  functions, and reruns the verifier before every build through a local
+  build-tool plugin. That build check also rejects a cached manifest evaluation
+  whose link settings no longer match the inputs. The adapter's XCFramework and
+  sidecars move to `<platform>/stt_tts_openai/Frameworks/` for both routes.
 
 ## 1.0.0 — initial source project
 

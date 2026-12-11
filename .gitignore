@@ -38,6 +38,9 @@ macos/stt_tts/Frameworks/
 packages/*/artifacts/
 packages/*/ios/Frameworks/
 packages/*/macos/Frameworks/
+# Swift package artifact roots; no trailing slash, so a symlink is ignored too.
+packages/*/ios/*/Frameworks
+packages/*/macos/*/Frameworks
 *.onnx
 *.litertlm
 *.gguf

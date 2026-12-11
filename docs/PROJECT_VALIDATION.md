@@ -141,8 +141,40 @@ release evidence and are not in the repository. Xcode caches evaluated package
 manifests across builds, build directories and `flutter clean`. A manifest-only
 check therefore did not detect a changed archive; the build-tool plugin does.
 Not run: a full CocoaPods install and build with Swift Package Manager disabled,
-a real audited artifact set, the OpenAI adapter,
+a real audited artifact set, the OpenAI adapter (recorded in the next section),
 and an archived (`flutter build ipa`) release export check.
+
+### OpenAI adapter Swift Package Manager support (11 December 2026)
+
+`stt_tts_openai` now carries Swift packages in Flutter's plugin layout and keeps
+its CocoaPods podspecs. Its XCFramework and sidecars moved to
+`<platform>/stt_tts_openai/Frameworks/` for both routes. Results on macOS
+(Xcode 27.2, Swift 6.4.2, Flutter 3.50.3) with a scratch Flutter app (Swift
+Package Manager on) that depends on a scratch copy of the adapter. The copy
+drops the `stt_tts` path dependency, which would pull in the core's own gate.
+The test-only fixtures were stub static XCFrameworks built from
+`test/fake_openai.c` (iOS device, arm64 simulator, macOS), `.files.json` and
+`.link.json` sidecars (`z`, `Security`), a synthetic schema-2 audit report
+checked by the real `tool/audit_native_artifacts.py`, and an absolute
+`Frameworks` symlink into that audit root.
+
+| Check | Result |
+|---|---|
+| `flutter build macos --debug`, `flutter build ios --simulator --debug` without the audit environment | Failed at package resolution with the verifier's message |
+| macOS debug and release, iOS simulator (arm64) debug, iOS device `--no-codesign` debug and release | Built; the prebuild verifier ran; the six bridge functions are in the export trie (the debug dylib in debug, the executable after dead stripping in release); `Security` and `libz` linked; no warnings from the adapter's targets |
+| Incremental builds with the cached manifest: changed archive byte, unlisted XCFramework file, changed but valid `.link.json` (macOS and iOS simulator); unlisted native file in the audit root, new function in the header (macOS) | Each failed in the build-tool plugin; Flutter showed the verifier's message as an Xcode error |
+| `flutter clean`, then build after a `.link.json` change | Manifest still cached; the plugin rejected the stale link settings |
+| Changed build environment after a `.link.json` change | Manifest re-evaluated; the new framework was linked |
+| Flutter's rsync copy route (path dependency directory named differently) | Built with the absolute `Frameworks` symlink; a plain directory copy failed closed (absent from the reviewed inventory) |
+| x86_64 links: `flutter build ios --simulator`, universal `flutter build macos --release` | Failed on the retained symbols (no Intel slice); built after the host app excluded x86_64 |
+| CocoaPods podspecs evaluated (`pod ipc spec`) against the same inputs | `stt_tts_openai/Frameworks/...` vendored path, `z`/`Security`, the same `-u` flags and the `before_compile` phase; without the framework, the new missing-input message |
+| `tool/project.py check`; `flutter analyze --fatal-infos --fatal-warnings` in `packages/stt_tts_openai`; OpenAI worker probe (macOS fake ABI) | Passed; no issues; 14 cases passed |
+| Python tooling | 51 tests, 1 error: the known case-insensitive-filesystem test |
+
+The fixtures certify the gate and build wiring only; they are not release
+evidence and are not in the repository. Not run: the real Rust XCFramework and
+its audit, the adapter in the `openai` or `combined` profile together with the
+core's gate, a full CocoaPods install and build, and an archived release export.
 
 ## Genuine Flutter source tests and native scope
 
