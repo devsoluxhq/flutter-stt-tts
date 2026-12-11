@@ -235,7 +235,7 @@ final class NativeAudioEngine {
     }
   }
 
-  /// One complete 16 kHz mono utterance, normalized finite float32 in [-1, 1].
+  /// One complete 16 kHz mono utterance, normalized finite float32 in `[-1, 1]`.
   ///
   /// The caller must finish resampling and endpointing before calling this
   /// offline API. Finiteness/range validation happens in the ASR worker. Native
