@@ -146,7 +146,7 @@ state, playback failure, capture failure and cleanup failure.
 with a fake channel endpoint. It covers ownership, permission retry, capture/start
 ordering, half duplex, PCM bounds and saturation, pending playback, flush gates,
 sample snapshots, malformed native results and disposal ordering. All **15 cases
-passed under Flutter 3.47.2 / Dart 3.13.2**, using the project's actual source
+passed under Flutter 3.50.3 / Dart 3.14.3** (previously under Flutter 3.47.2 / Dart 3.13.2), using the project's actual source
 mapped into the minimal Flutter contract-test graph. This graph does not invoke
 inference runtime download hooks or replace project implementations. Native
 desktop actor tests are separate. These tests do not establish

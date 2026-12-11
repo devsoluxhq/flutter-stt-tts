@@ -12,7 +12,7 @@ This repository implements the uploaded [project plan](PROJECT_PLAN.md). It cont
 - [Current verification record](docs/PROJECT_VALIDATION.md): what ran for this project and what still needs a real target.
 - [Optional cloud profiles](docs/CLOUD_DEPENDENCIES.md): independent dependencies, credentials and fallback behavior.
 
-From the repository root, with Flutter 3.44+ / Dart 3.12+ and Python 3.10+ installed:
+From the repository root, with Flutter 3.50.3+ (stable) / its bundled Dart 3.14.3+ and Python 3.10+ installed:
 
 ```sh
 python3 tool/project.py check
@@ -21,7 +21,7 @@ flutter pub get
 flutter analyze --no-pub lib test tool
 ```
 
-The reviewed source toolchain is Flutter 3.47.2 / Dart 3.13.2. The doctor reports actual missing prerequisites; it does not create native artifacts or audit attestations. Source checks can run before model provisioning. See BUILDING.md before executing a native application build.
+The reviewed source toolchain is Flutter 3.50.3 / Dart 3.14.3. The doctor reports actual missing prerequisites; it does not create native artifacts or audit attestations. Source checks can run before model provisioning. See BUILDING.md before executing a native application build.
 
 The example's native host folders can be generated without replacing its authored Dart files:
 

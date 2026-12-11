@@ -14,10 +14,10 @@ For the optional hook, add these direct dependencies alongside the package's exi
 dependencies:
   code_assets: ^1.2.0
   hooks: ^2.0.0
-  crypto: ^3.0.6
+  crypto: ^3.0.8
 ```
 
-These constraints match `flutter_gemma` 1.8.3 and `flutter_gemma_litertlm` 1.6.4. Do not substitute `code_assets` 2.x without upgrading and validating the entire dependency set. The package baseline is Dart 3.12 and Flutter 3.44 because the selected Gemma packages require them.
+These constraints match `flutter_gemma` 1.8.3 and `flutter_gemma_litertlm` 1.6.4. Do not substitute `code_assets` 2.x without upgrading and validating the entire dependency set. The selected Gemma packages require at least Dart 3.12 and Flutter 3.44; the project baseline is Dart 3.14.3 and Flutter 3.50.3.
 
 The hook reads its release inputs from `native/artifacts/<target>/artifact.json`. Its exact contract is `native_assets/artifact.schema.json`. The compatibility build reads `native/prebuilt/<platform>/<architecture>/artifacts.json`; its contract is `compatibility/artifacts.schema.json`. A real release job must generate checksums from the built artifacts. A schema is supplied instead of invented checksums or download URLs.
 

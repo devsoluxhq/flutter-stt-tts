@@ -81,6 +81,44 @@ Windows/mobile native compilation. Android/Apple source received an independent
 review; it found and corrected Apple engine-detach registration and a failure
 semaphore imbalance. Dart channel tests use Flutter's method-channel mocks.
 
+## Flutter 3.50.3 / Dart 3.14.3 toolchain upgrade (11 December 2026)
+
+The 17 September record above is retained as historical evidence. The
+toolchain was then upgraded to Flutter **3.50.3** stable, framework commit
+`493b58a7f990b9f69491a0116208c713946ece77`, engine commit
+`95122026668d749d712dbdb069255e7385e5029f`, bundled Dart **3.14.3**.
+
+- All nine manifests declare `sdk: ^3.14.3` and `flutter: '>=3.50.3'`; the
+  language migration used `dart migrate` (3.12 → 3.13 → 3.14).
+- Reviewed pins are unchanged: `flutter_gemma` 1.8.3 in the example and
+  profiles (and held at 1.8.3 in the three package lockfiles),
+  `flutter_gemma_litertlm` 1.6.4, the legacy Firebase stack and ffigen 21.
+  `crypto` is `^3.0.8`, `http` is `^1.7.0`, and other lockfile changes are
+  transitive updates within existing constraints.
+- The example imports `package:material_ui/material_ui.dart` (`material_ui`
+  ^1.13.0) because Flutter 3.50 deprecates `package:flutter/material.dart`.
+- The example Android host uses AGP 9.3.1, Gradle 9.5.0 and Kotlin 2.4.20, above
+  the Flutter 3.50 minimums of AGP 9.1.1, Gradle 9.3.1 and KGP 2.4.10.
+
+| Check (macOS arm64 host) | Result |
+|---|---|
+| `tool/project.py check` | Passed |
+| Python tooling regressions | 43 passed, 1 error: `test_rejects_parent_directory_case_aliases` needs a case-sensitive filesystem; the host uses case-insensitive APFS. CI runs on Ubuntu. |
+| `flutter analyze --fatal-infos --fatal-warnings` in all nine graphs | No issues |
+| `dart fix --dry-run` in all nine graphs | Nothing to fix |
+| `dart format --set-exit-if-changed` on first-party Dart | Clean after reformatting for the 3.14 language version |
+| Genuine Flutter source tests | **44 passed** (5 pipeline, 7 sentence, 15 audio, 17 example) |
+| Router, coordinator, sentence and model-store harnesses | 13 + 5 + 5 + 13 + 13 + 17 groups passed |
+| Firebase credentials and responses | 10 + 15 groups passed |
+| OpenAI Dart worker (macOS fake ABI) | 14 cases passed |
+| Example Android Kotlin/Java compilation (AGP 9.3.1, KGP 2.4.20, Gradle 9.5.0) | Passed with placeholder native-audit Gradle properties; no APK was produced |
+| `flutter build apk`, `flutter build macos`, `flutter build ios --no-codesign` | Stopped at the intended native-input gates (no audited NDK, Frameworks or native-input reports provisioned) |
+| Linux FFI probe, ALSA tests, Linux/Windows builds, Rust tests | Not run on this host |
+
+Flutter 3.50 reports that `stt_tts` and `stt_tts_audio_device` do not yet
+support Swift Package Manager on iOS/macOS, and warns that this will become an
+error in a future Flutter release.
+
 ## Genuine Flutter source tests and native scope
 
 `tool/test_flutter_contracts.py` creates a separate minimal dependency graph

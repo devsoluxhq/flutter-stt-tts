@@ -180,6 +180,10 @@ Standalone Dart analysis of the actual adapter and worker probe completed with
 no issues using Dart SDK 3.13.4, the package's Dart 3.12 language level and the
 core pure-Dart contracts plus the official `flutter_lints 6.0.0` and `lints
 6.0.0` rules. Full Flutter platform analysis remains separate.
+On 11 December 2026 the package's actual Flutter graph was re-analyzed with
+`flutter analyze --fatal-infos --fatal-warnings` (no issues) under Flutter
+3.50.3 / Dart 3.14.3 at the package's Dart 3.14 language level, and the worker
+probe below was re-run with the same 14 passing cases.
 A C11 fake ABI was
 compiled with `-Wall -Wextra -Werror`; the executable Dart probe passed 14 cases
 covering credentials, absent native libraries, UTF-8 delta order, typed refusal

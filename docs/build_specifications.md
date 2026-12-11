@@ -14,7 +14,7 @@ For a new Flutter C binding, prefer `package_ffi`, build hooks, and generated `@
 | Component | Release contract |
 |---|---|
 | Project / Dart package | `stt-tts` / `stt_tts`, version `1.0.0` |
-| Dart / Flutter | At least Dart 3.12 / Flutter 3.44, matching the selected Gemma packages; record the exact tested SDK in CI |
+| Dart / Flutter | At least Dart 3.14.3 / Flutter 3.50.3 stable (project baseline; the selected Gemma packages themselves need Dart 3.12 / Flutter 3.44); record the exact tested SDK in CI |
 | `flutter_gemma` | Requested public lower bound `>=1.8.3`; release and example lockfile must resolve the reviewed version 1.8.3 until an upgrade is tested |
 | `flutter_gemma_litertlm` | 1.6.4 for the reviewed baseline; this package owns the LiteRT-LM native distribution |
 | Sherpa native source | Exact tag `v1.13.8`; archive the resolved commit in the release bill of materials |

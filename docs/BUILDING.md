@@ -6,12 +6,12 @@ Source analysis, contract tests, and native fault probes can run without model w
 
 ## 1. Toolchain and source checks
 
-The project requires Python 3.10+, Flutter 3.44+, and Dart 3.12+. The CI source pin is Flutter **3.47.2**, commit `d3b14c876900e553bc736ca19295fc09e3853e8e`, with engine revision `a804b261645ef8c13eb3d5c44a5c2fb0340c5539` and its matching Dart **3.13.2**. The inspected package baseline remains `flutter_gemma` 1.8.3 and `flutter_gemma_litertlm` 1.6.4; a later Flutter SDK does not authorize moving those runtime pins.
+The project requires Python 3.10+, Flutter 3.50.3+ (stable), and the Dart 3.14.3+ SDK bundled with it. The CI source pin is Flutter **3.50.3**, commit `493b58a7f990b9f69491a0116208c713946ece77`, with engine revision `95122026668d749d712dbdb069255e7385e5029f` and its matching Dart **3.14.3**. Flutter 3.50 requires the example's Android host to use at least AGP 9.1.1, Gradle 9.3.1 and Kotlin Gradle Plugin 2.4.10; the example uses the SDK template defaults AGP 9.3.1, Gradle 9.5.0 and Kotlin 2.4.20. The inspected package baseline remains `flutter_gemma` 1.8.3 and `flutter_gemma_litertlm` 1.6.4; a later Flutter SDK does not authorize moving those runtime pins.
 
 Use an installed matching Flutter SDK, or reproduce the official source checkout:
 
 ```sh
-git clone --branch 3.47.2 --depth 1 https://github.com/flutter/flutter.git ../flutter-sdk
+git clone --branch 3.50.3 --depth 1 https://github.com/flutter/flutter.git ../flutter-sdk
 git -C ../flutter-sdk rev-parse HEAD
 ../flutter-sdk/bin/flutter --version
 ```

@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+- Raise the toolchain baseline to Flutter 3.50.3 stable and its bundled Dart
+  3.14.3. All packages, the example and the profiles now declare
+  `sdk: ^3.14.3` and `flutter: '>=3.50.3'`, migrated with `dart migrate`.
+- Migrate the example from the deprecated `package:flutter/material.dart` to
+  the standalone `material_ui` package (`^1.13.0`).
+- Raise the example Android host to AGP 9.3.1, Gradle 9.5.0 and Kotlin 2.4.20,
+  as required by Flutter 3.50's new build-tool minimums.
+- Update `crypto` to `^3.0.8` and the legacy Firebase adapter's `http` to
+  `^1.7.0`. Refresh transitive lockfile entries within the existing reviewed
+  pins; `flutter_gemma` 1.8.3, `flutter_gemma_litertlm` 1.6.4, the Firebase
+  stack and ffigen 21 are unchanged.
+- Reformat Dart sources for the 3.14 language version, and align the CI Flutter
+  pin, the contract-test graph, `tool/project.py` and the docs with the new
+  baseline.
+
 ## 1.0.0 — initial source project
 
 - Implement direct sherpa-onnx 1.13.8 C API STT/TTS bindings, persistent native
